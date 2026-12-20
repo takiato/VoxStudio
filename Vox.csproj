@@ -8,7 +8,7 @@
     <AssemblyName>Vox</AssemblyName>
     <ApplicationIcon>Vox.ico</ApplicationIcon>
     <Product>Vox Studio</Product>
-    <Version>6.2.0</Version>
+    <Version>6.2.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="VoxReleaseChannel" Value="stable" />

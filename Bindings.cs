@@ -40,12 +40,12 @@ public partial class VoxWindow {
         RenderPads();
     }
     void ExtraKey(object sender,RoutedEventArgs e){
-        CancelBind();if(sender==TalkKey)Hint.Text="Нажми клавишу или сочетание. Esc отменяет ввод.";
+        CancelBind();
         var b=(Button)sender;
         if((string)b.Tag=="pad"){if(pickedClip!=null)OpenSoundKey(pickedClip);return;}
-        if(extraCapture!=null&&Equals(extraCapture,b.Tag)){extraCapture=null;BindLabels();Status.Text="Назначение отменено.";return;}
+        if(extraCapture!=null&&Equals(extraCapture,b.Tag)){extraCapture=null;BindLabels();Hint.Text=Status.Text="Назначение отменено.";return;}
         BindLabels();extraCapture=((string)b.Tag).StartsWith("!")?(string)b.Tag:(string)b.Tag switch{"voice"=>VoiceId,"hold"=>"hold",_=>"p"+pickedClip.Id};
-        b.Content="Нажми…";Status.Text="Введи сочетание. Delete снимает назначение, Esc отменяет.";
+        b.Focus();b.Content="Нажми…";Hint.Text=Status.Text="Введи сочетание. Delete снимает назначение, Esc отменяет.";
     }
     void RemoveBinding(string id){
         int i=ext.FirstOrDefault(k=>k.Value==id).Key;
@@ -59,13 +59,14 @@ public partial class VoxWindow {
             if(id=="!Talk"&&comm.Push){Hint.Text="Перед снятием клавиши отключи режим удержания.";BindLabels();return;}
             RemoveBinding(id);
             if(id=="hold"){heldKey=0;dry=false;RefreshAudio();}
-            SavePrefs();
+            SavePrefs();if(savedOK)Hint.Text=Status.Text="Назначение снято.";
         }
-        else if(key!=Key.Escape){
+        else if(key==Key.Escape)Hint.Text=Status.Text="Назначение отменено.";
+        else{
             int m=(int)Keyboard.Modifiers,vk=KeyInterop.VirtualKeyFromKey(key);
             if(vk<=0||vk>=255||vk==123||System.Numerics.BitOperations.PopCount((uint)m)>2||!Register(nextId,(m<<16)|vk))Status.Text=Hint.Text="Комбинация недоступна или занята. Прежняя привязка сохранена.";
             else{
-                RemoveBinding(id);ext[nextId++]=id;ex5.Keys[id]=(m<<16)|vk;SavePrefs();if(savedOK)Status.Text="Сохранено • "+KeyText((m<<16)|vk);
+                RemoveBinding(id);ext[nextId++]=id;ex5.Keys[id]=(m<<16)|vk;SavePrefs();if(savedOK)Hint.Text=Status.Text="Сохранено • "+KeyText((m<<16)|vk);
                 if(id=="!Talk"){SyncTalk();if(savedOK)Hint.Text="Клавиша речи сохранена.";}
                 if(id=="hold"&&audio!=null){dry=true;RefreshAudio();}
             }

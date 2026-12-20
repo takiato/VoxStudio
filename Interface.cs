@@ -39,7 +39,7 @@ public partial class VoxWindow {
     static int TagInt(object sender)=>int.Parse(((FrameworkElement)sender).Tag.ToString());
     void InitFive(){
         prefs.Ex??=new();
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/6.2.0 (Windows desktop audio search; Wikimedia Commons)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/6.2.1 (Windows desktop audio search; Wikimedia Commons)");
         ShareMode.IsChecked=ex5.Share;
         InitSix();InitCall();InitPads();SetupMixer();
         foreach(Button card in Cards.Children)card.MouseEnter+=HoverSound;

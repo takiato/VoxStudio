@@ -39,7 +39,7 @@ public partial class VoxWindow {
             }
             Default("Voices",49);Default("Sounds",50);Default("Silence",48);six.Initialized=true;
         }
-        deskKeys=new[]{SixVoices,SixSounds,SixSilence,SixSafe,SixScene0,SixScene1,SixScene2,SixReplay,TalkKey};
+        deskKeys=new[]{SixVoices,SixSounds,SixSilence,SixSafe,GameVoices,GameSounds,GameSilence,GameSafe,SixScene0,SixScene1,SixScene2,SixReplay,TalkKey};
         wheelTimer.Tick+=(_,_)=>WheelTick();
         sceneTimer.Tick+=(_,_)=>FinishScene(true);
         SceneDuration.ValueChanged+=(_,_)=>SceneDurationText.Text=SceneDuration.Value+" с";

@@ -18,7 +18,13 @@ public partial class VoxWindow {
     bool exit;
     Button[] keyButtons;
     int recording=-1;
-    string bindIssue="";
+    readonly bool[] keyConflict=new bool[3];
+    string bindIssue{
+        get{
+            int i=Array.IndexOf(keyConflict,true);
+            return i<0?"":"Сочетание "+KeyText(prefs.Hotkeys[i])+" занято. Выбери другое.";
+        }
+    }
     const string runPath=@"Software\Microsoft\Windows\CurrentVersion\Run";
     string StartupCommand=>"\""+Environment.ProcessPath+"\"";
     void SetupShell(){
@@ -40,8 +46,7 @@ public partial class VoxWindow {
             source=HwndSource.FromHwnd(handle);source.AddHook(HotMessage);
             for(int i=0;i<3;i++){
                 if(!Register(i,prefs.Hotkeys[i])){
-                    bindIssue="Сочетание "+KeyText(prefs.Hotkeys[i])+" занято. Выбери другое.";
-                    Status.Text=bindIssue;prefs.Hotkeys[i]=0;
+                    keyConflict[i]=true;Status.Text=bindIssue;
                 }
             }
             RegisterExtras();CancelBind();
@@ -168,16 +173,27 @@ public partial class VoxWindow {
     void CancelBind(){
         recording=-1;
         if(keyButtons!=null&&prefs.Hotkeys?.Length==3)
-            for(int i=0;i<3;i++)keyButtons[i].Content=KeyText(prefs.Hotkeys[i]);
+            for(int i=0;i<3;i++){
+                string text=(keyConflict[i]?"Занято • ":"")+KeyText(prefs.Hotkeys[i]);
+                keyButtons[i].ToolTip=text;
+                keyButtons[i].Content=new TextBlock{Text=text,MaxWidth=196,TextTrimming=TextTrimming.CharacterEllipsis};
+            }
     }
     void BindKey(object sender,RoutedEventArgs e){
-        CancelBind();recording=int.Parse((string)((Button)sender).Tag);
-        keyButtons[recording].Content="Нажми клавиши…";Hint.Text="Esc для отмены";
+        extraCapture=null;BindLabels();CancelBind();recording=int.Parse((string)((Button)sender).Tag);
+        keyButtons[recording].Focus();keyButtons[recording].Content="Нажми клавиши…";Hint.Text="Delete снимает назначение, Esc отменяет ввод.";
     }
     void ClearKey(object sender,RoutedEventArgs e){
-        int i=int.Parse((string)((Button)sender).Tag);
-        UnregisterHotKey(handle,100+i);prefs.Hotkeys[i]=0;CancelBind();SavePrefs();
-        bindIssue=Hint.Text="";
+        string tag=(string)((Button)sender).Tag;
+        extraCapture=null;CancelBind();
+        if(tag is "!Voices" or "!Sounds" or "!Silence" or "!Safe")RemoveBinding(tag);
+        else ClearGlobal(int.Parse(tag));
+        BindLabels();SavePrefs();
+        if(savedOK)Hint.Text="Назначение снято.";
+    }
+    void ClearGlobal(int i){
+        UnregisterHotKey(handle,100+i);
+        keyConflict[i]=false;prefs.Hotkeys[i]=0;CancelBind();
     }
     void RecordKey(object sender,KeyEventArgs e){
         var k=e.Key==Key.System?e.SystemKey:e.Key;
@@ -191,18 +207,19 @@ public partial class VoxWindow {
         e.Handled=true;
         if(e.IsRepeat)return;
         if(k==Key.Escape){CancelBind();Hint.Text="";return;}
+        if(k==Key.Delete){ClearGlobal(recording);SavePrefs();if(savedOK)Hint.Text="Назначение снято.";return;}
         if(k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)return;
         int m=(int)Keyboard.Modifiers;
         if(System.Numerics.BitOperations.PopCount((uint)m)>2){Hint.Text="Максимум три клавиши.";return;}
         int vk=KeyInterop.VirtualKeyFromKey(k);
         if(vk<=0||vk>254||vk==123){Hint.Text="Эта клавиша недоступна.";return;}
         int i=recording,code=(m<<16)|vk;
-        if(code==prefs.Hotkeys[i]){CancelBind();Hint.Text="";return;}
+        if(code==prefs.Hotkeys[i]&&!keyConflict[i]){CancelBind();Hint.Text="";return;}
         UnregisterHotKey(handle,100+i);
         if(Register(i,code)){
-            prefs.Hotkeys[i]=code;bindIssue="";Hint.Text="Назначено    "+KeyText(code);SavePrefs();
+            prefs.Hotkeys[i]=code;keyConflict[i]=false;Hint.Text="Назначено    "+KeyText(code);SavePrefs();
         }else{
-            if(!Register(i,prefs.Hotkeys[i]))prefs.Hotkeys[i]=0;
+            keyConflict[i]=!Register(i,prefs.Hotkeys[i]);
             Hint.Text="Комбинация занята или зарезервирована Windows.";
         }
         CancelBind();

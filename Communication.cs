@@ -64,7 +64,7 @@ public partial class VoxWindow {
             return text;
         }
         foreach(int i in new[]{6,7,3,4,5,8}){
-            string extra=i switch{6=>" эхо дискорд кабель шум трансляция",7=>" ptt push to talk стример пады запись анимация",3=>" бинды хоткеи",4=>" драйвер микрофон",5=>" автозапуск трей",8=>" github версия скачать уведомления обновление автообновления",_=>""};
+            string extra=i switch{6=>" эхо дискорд кабель шум трансляция",7=>" ptt push to talk стример пады запись анимация",3=>" бинды хоткеи переназначить саундпад клавиши в игре",4=>" драйвер микрофон",5=>" автозапуск трей",8=>" github версия скачать уведомления обновление автообновления",_=>""};
             bool ok=query.Length==0||(navigation[i].Content+extra+" "+Collect(pages[i])).Contains(query,StringComparison.OrdinalIgnoreCase);
             navigation[i].Visibility=ok?Visibility.Visible:Visibility.Collapsed;
             if(ok&&first<0)first=i;
