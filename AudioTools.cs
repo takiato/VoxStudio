@@ -60,7 +60,12 @@ public partial class VoxWindow {
             if(quitSix)return;
             var clip=new Clip{Name=name,FileName=file,Folder="Мои записи"};
             clips.Insert(0,clip);RefreshFolders();RenderPads();SavePrefs();
-            if(savedOK)Status.Text=ReplayInfo.Text=$"В саундпаде • {samples.Length/48000d:0.0} с";
+            if(savedOK){
+                Status.Text=ReplayInfo.Text=$"В саундпаде • {samples.Length/48000d:0.0} с";
+                if(sender is System.Windows.Controls.Button&&screenId==5&&deskIndex==2){
+                    pickedClip=clip;SetDesk(3);
+                }
+            }
         }catch(Exception ex){Status.Text=ReplayInfo.Text=ex.Message;}
         finally{savingReplay=false;}
     }

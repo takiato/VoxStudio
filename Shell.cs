@@ -123,16 +123,26 @@ public partial class VoxWindow {
         Show();if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();
     }
     void DisposeShell(){
-        foreach(var id in ext.Keys)UnregisterHotKey(handle,id);
-        for(int i=0;i<3;i++)UnregisterHotKey(handle,100+i);
+        foreach(var id in ext.Keys)ReleaseKey(id);
+        for(int i=0;i<3;i++)ReleaseKey(100+i);
         source?.RemoveHook(HotMessage);
         tray?.Dispose();trayPopup?.Close();trayIcon?.Dispose();
 
     }
-    bool Register(int i,int code)=>code==0||RegisterHotKey(handle,i>=500?i:100+i,(uint)((code>>16)&15)|0x4000u,(uint)(code&255));
+    bool Register(int i,int code){
+        if(code==0)return true;
+        int id=i>=500?i:100+i;
+        if((code&255) is not (5 or 6))return RegisterHotKey(handle,id,(uint)((code>>16)&15)|0x4000u,(uint)(code&255));
+        if(mouseKeys.ContainsValue(code))return false;
+        mouseKeys[id]=code;mouseButtons.Start();return true;
+    }
+    void ReleaseKey(int id){
+        if(!mouseKeys.Remove(id))UnregisterHotKey(handle,id);
+        if(mouseKeys.Count==0)mouseButtons.Stop();
+    }
     IntPtr HotMessage(IntPtr window,int msg,IntPtr param,IntPtr data,ref bool handled){
         if(msg==0xFF&&liveRing!=null)WheelMouse(data);
-        if(msg==0x312&&confirming){handled=true;return IntPtr.Zero;}
+        if(msg==0x312&&(confirming||Hub.IsVisible&&extraCapture==null)){handled=true;return IntPtr.Zero;}
         if(msg==0x312&&bindingClip!=null){handled=true;KeyAccept.IsEnabled=false;KeyWarning.Text="Эта комбинация уже используется в Vox.";return IntPtr.Zero;}
         if(msg==0x312&&(recording>=0||extraCapture!=null)){
             handled=true;
@@ -168,7 +178,7 @@ public partial class VoxWindow {
     static string KeyText(int code){
         if(code==0)return "Не задано";
         int m=code>>16;
-        return ((m&2)!=0?"Ctrl + ":"")+((m&4)!=0?"Shift + ":"")+((m&1)!=0?"Alt + ":"")+((m&8)!=0?"Win + ":"")+((code&255) is >=48 and <=57?((char)(code&255)).ToString():KeyInterop.KeyFromVirtualKey(code&255).ToString());
+        return ((m&2)!=0?"Ctrl + ":"")+((m&4)!=0?"Shift + ":"")+((m&1)!=0?"Alt + ":"")+((m&8)!=0?"Win + ":"")+((code&255) is 5 or 6?"Mouse"+((code&255)-1):(code&255) is >=48 and <=57?((char)(code&255)).ToString():KeyInterop.KeyFromVirtualKey(code&255).ToString());
     }
     void CancelBind(){
         recording=-1;
@@ -192,11 +202,12 @@ public partial class VoxWindow {
         if(savedOK)Hint.Text="Назначение снято.";
     }
     void ClearGlobal(int i){
-        UnregisterHotKey(handle,100+i);
+        ReleaseKey(100+i);
         keyConflict[i]=false;prefs.Hotkeys[i]=0;CancelBind();
     }
     void RecordKey(object sender,KeyEventArgs e){
         var k=e.Key==Key.System?e.SystemKey:e.Key;
+        if(Hub.IsVisible&&extraCapture==null&&k==Key.Escape){CloseHub(null,null);e.Handled=true;return;}
         if(Options.IsVisible&&k==Key.Escape&&extraCapture==null&&recording<0&&SettingsSearch.Text.Length>0){SettingsSearch.Clear();e.Handled=true;return;}
         if(bindingClip!=null){CaptureSoundKey(e,k);return;}
         if(extraCapture!=null){ReadExtra(e,k);return;}
@@ -213,9 +224,12 @@ public partial class VoxWindow {
         if(System.Numerics.BitOperations.PopCount((uint)m)>2){Hint.Text="Максимум три клавиши.";return;}
         int vk=KeyInterop.VirtualKeyFromKey(k);
         if(vk<=0||vk>254||vk==123){Hint.Text="Эта клавиша недоступна.";return;}
-        int i=recording,code=(m<<16)|vk;
+        SetGlobal((m<<16)|vk);
+    }
+    void SetGlobal(int code){
+        int i=recording;
         if(code==prefs.Hotkeys[i]&&!keyConflict[i]){CancelBind();Hint.Text="";return;}
-        UnregisterHotKey(handle,100+i);
+        ReleaseKey(100+i);
         if(Register(i,code)){
             prefs.Hotkeys[i]=code;keyConflict[i]=false;Hint.Text="Назначено    "+KeyText(code);SavePrefs();
         }else{

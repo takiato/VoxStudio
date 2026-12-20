@@ -48,6 +48,16 @@ jobs:
           if ((Get-ChildItem release/Fonts/*-OFL.txt).Count -ne 3) { throw 'Font notices missing' }
           if ((Get-Item release/Vox.exe).VersionInfo.ProductVersion.Split('+')[0] -ne $env:VOX_TAG.Substring(1)) { throw 'Version mismatch' }
 
+      - name: Verify audio isolation, radial selection and window layout
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path release/Vox.exe) -ArgumentList '--verify-audio' -Wait -PassThru -NoNewWindow -RedirectStandardError "$env:RUNNER_TEMP/vox-checks.log"
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:RUNNER_TEMP/vox-checks.log"
+            if (Test-Path "$env:TEMP/vox-ci.log") { Get-Content "$env:TEMP/vox-ci.log" }
+            throw 'Vox tests failed'
+          }
+
       - name: Package with Inno Setup
         shell: pwsh
         run: |

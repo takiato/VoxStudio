@@ -7,6 +7,9 @@ using System.Windows.Media;
 using Microsoft.Win32;
 public partial class VoxWindow {
     public class Profile {
+        public int Resonance {get;set;}
+        public bool Clicks {get;set;}
+        public bool Tails {get;set;}
         public double[] Mix {get;set;}
         public bool? Adaptive {get;set;}
         public int Second {get;set;}=1;
@@ -99,13 +102,14 @@ public partial class VoxWindow {
         for(int i=0;i<24;i++)((Button)Icons.Children[i]).BorderBrush=Paint(i==id?"#C1A5FF":"Transparent");
     }
     void Pick(object sender,RoutedEventArgs e)=>MarkIcon(int.Parse((string)((Button)sender).Tag));
-    Profile Capture(string name,int icon)=>new Profile{Title=name,Mix=CaptureMix(),Adaptive=six.Smart,Second=BlendVoice.SelectedIndex,Ratio=BlendRatio.Value,Early=EarlyDrive.IsChecked==true,Icon=icon,Voice=voice,
+    Profile Capture(string name,int icon)=>new Profile{Title=name,Resonance=resonance,Clicks=clickFilter,Tails=roomTails,Mix=CaptureMix(),Adaptive=six.Smart,Second=BlendVoice.SelectedIndex,Ratio=BlendRatio.Value,Early=EarlyDrive.IsChecked==true,Icon=icon,Voice=voice,
         Values=sliders.Concat(detail).Select(s=>s.Value).ToArray(),Flags=flags.Select(c=>c.IsChecked==true).ToArray()};
     bool Valid(Profile p)=>p!=null&&!string.IsNullOrWhiteSpace(p.Title)&&p.Title.Length<=24&&!p.Title.Any(char.IsControl)
         &&p.Icon>=0&&p.Icon<24&&p.Voice>=0&&p.Voice<names.Length&&p.Values?.Length==12&&p.Flags?.Length==4
         &&sliders.Concat(detail).Select((s,i)=>p.Values[i]>=s.Minimum&&p.Values[i]<=s.Maximum).All(v=>v);
     void RestoreSound(Profile p){
         restoring=true;try{
+            resonance=Math.Clamp(p.Resonance,-100,100);clickFilter=p.Clicks;roomTails=p.Tails;
             SelectVoice(p.Voice);RestoreMix(p.Mix);
             BlendVoice.SelectedIndex=Math.Clamp(p.Second,0,names.Length-1);
             BlendRatio.Value=Math.Clamp(p.Ratio,0,100);EarlyDrive.IsChecked=p.Early;UpdateBlend();

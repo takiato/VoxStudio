@@ -33,18 +33,32 @@ sealed class PlayItem {
     public bool Finished=>Canceled||Done&&read==write;
     readonly float[] buf=new float[131072];
     volatile int read,write;
+    readonly System.Threading.ManualResetEventSlim room=new(true,0);
+    volatile bool waiting;
+    public bool Loop;
+    public long Position;
+    public long Length;
+    public double Progress=>Length<=0?0:Math.Clamp((double)(Loop?System.Threading.Interlocked.Read(ref Position)%Length:System.Threading.Interlocked.Read(ref Position))/Length,0,1);
     public volatile bool Done;
     public int Take(float[] dest){
         if(Canceled)return 0;
         int n=Math.Min(write-read,dest.Length),pos=read;
         float gain=Gain;
         for(int i=0;i<n;i++)dest[i]+=buf[(int)((uint)(pos+i)%buf.Length)]*gain;
-        read+=n;return n;
+        read+=n;
+        if(n>0)System.Threading.Interlocked.Add(ref Position,n);
+        if(waiting&&write-read<buf.Length/2)room.Set();
+        return n;
     }
     public void Pump(ISampleProvider input,Func<bool> alive){
         float[] tmp=new float[4096];
         while(!Canceled&&alive()){
-            if(write-read>buf.Length-tmp.Length){System.Threading.Thread.Sleep(35);continue;}
+            if(write-read>buf.Length-tmp.Length){
+                room.Reset();waiting=true;
+                try{while(write-read>buf.Length/2&&!Canceled&&alive())room.Wait(250);}
+                finally{waiting=false;}
+                continue;
+            }
             int n=input.Read(tmp,0,tmp.Length);
             if(n==0)break;
             for(int i=0;i<n;i++)buf[(int)((uint)(write+i)%buf.Length)]=tmp[i];
@@ -57,6 +71,7 @@ public partial class VoxWindow {
     public new class Clip{
         public string Id {get;set;}=Guid.NewGuid().ToString("N");
         public string Name {get;set;}="";
+        public string Tint {get;set;}
         public string FileName {get;set;}="";
         public string Source {get;set;}="";
         public string License {get;set;}="";
@@ -114,7 +129,7 @@ public partial class VoxWindow {
         page=Math.Clamp(page,0,total-1);
         var visible=items.Skip(page*9).Take(9).ToList();
         if(!visible.Contains(pickedClip))pickedClip=visible.FirstOrDefault();
-        ListenClip.IsEnabled=!Sharing&&pickedClip!=null;
+        ListenClip.IsEnabled=!LocalOff&&pickedClip!=null;
         AirClip.IsEnabled=StarButton.IsEnabled=LocalTools.IsEnabled=ClipVolume.IsEnabled=pickedClip!=null;
         visibleTiles.Clear();Tiles.Children.Clear();
         PadEmpty.Text=items.Count==0?(web?"Введи запрос, например piano или applause, и нажми «Найти».":"Здесь пока нет звуков. Добавь файл или измени фильтр."):"";
@@ -124,7 +139,8 @@ public partial class VoxWindow {
         SelectTab(WebButton,web);SelectTab(ShelfButton,!web);
         int i=0;
         foreach(var item in visible){
-            var color=new[]{"#C8A6FF","#7DEADD","#FF97C0","#A1BFFF","#FFBF94","#BAA4FF"}[i++%6];
+            i++;
+            var (color,face)=CardColors(item);
             var stack=new StackPanel{Width=174};
             var top=new DockPanel();
             top.Children.Add(new TextBlock{Text=(item.Star?"★  ":"")+(web?"COMMONS":item.Music?"МУЗЫКА":"ЭФФЕКТ"),Foreground=Paint(color),FontSize=12,FontWeight=FontWeights.Bold});
@@ -135,8 +151,17 @@ public partial class VoxWindow {
             var r=new Random(i*72);var ink=Paint(color);
             for(int j=0;j<34;j++)bars.Children.Add(new System.Windows.Shapes.Rectangle{Width=3,Height=item.Peaks?.Length==34?Math.Clamp((int)item.Peaks[j],3,23):3+r.Next(20),Fill=ink,RadiusX=2,RadiusY=2,Margin=new Thickness(0,0,2,0),Opacity=.75});
             stack.Children.Add(bars);
-            var bt=new Button{Style=(Style)FindResource("VoxButton"),Content=stack,ToolTip=item.Name,Margin=new Thickness(5),Padding=new Thickness(9,3,9,3),Background=Paint(new[]{"#2E2444","#163236","#392333","#202F46","#392B25","#272039"}[(i-1)%6]),BorderBrush=item==pickedClip?Paint(color):Paint("#333340")};
-            if(Photo(item.Cover) is ImageSource pic)bt.Background=new ImageBrush(pic){Stretch=Stretch.UniformToFill,Opacity=.39};
+            var bt=new Button{Style=(Style)FindResource("VoxButton"),Content=stack,ToolTip=item.Name,Margin=new Thickness(5),Padding=new Thickness(9,3,9,3),Background=face,BorderBrush=item==pickedClip?Paint(color):Paint("#333340")};
+            if(Photo(item.Cover) is ImageSource pic){
+                var art=new DrawingGroup();
+                var rect=new Rect(0,0,200,112);
+                using(var ctx=art.Open()){
+                    ctx.DrawRectangle(face,null,rect);
+                    ctx.DrawRectangle(new ImageBrush(pic){Stretch=Stretch.UniformToFill,Opacity=.28},null,rect);
+                }
+                bt.Background=new DrawingBrush(art);
+            }
+            if(!web)bt.PreviewMouseRightButtonUp+=(_,args)=>{args.Handled=true;pickedClip=item;ShowSelection();PickCardColor(null,null);};
             visibleTiles[item]=(bt,Paint(color));
             bt.Click+=(_,_)=>{
                 pickedClip=item;ShowSelection();
@@ -149,6 +174,7 @@ public partial class VoxWindow {
     static readonly Brush IdleTile=Paint("#333340");
     void ShowSelection(){
         foreach(var t in visibleTiles)t.Value.Tile.BorderBrush=t.Key==pickedClip?t.Value.Stroke:IdleTile;
+        if(pickedClip!=null&&!web)CardSwatch.Fill=Paint(CardColors(pickedClip).ink);
         painting=true;ClipTitle.Text=pickedClip?.Name??"Выбери звук";ClipTitle.ToolTip=ClipTitle.Text;
         ClipVolume.Maximum=web?100:150;ClipVolume.Value=pickedClip?.Volume??(web?20:75);SelectTab(StarButton,pickedClip?.Star==true);
         StarButton.ToolTip=pickedClip?.Star==true?"Убрать из избранного":"Добавить в избранное";
@@ -187,13 +213,13 @@ public partial class VoxWindow {
         throw new InvalidOperationException("Выбери наушники устройством вывода Windows, затем повтори.");
     }
     void EnsureHeadphones(){
-        if(Sharing)return;
+        if(LocalOff)return;
         if(headset!=null&&headset.PlaybackState==PlaybackState.Playing)return;
         headset?.Dispose();headset=null;
         try{headset=new WaveOutEvent{DeviceNumber=HeadDevice(),DesiredLatency=55};headset.Init(headQueue);headset.Play();}
         catch(Exception ex){headset?.Dispose();headset=null;Status.Text=ex.Message;}
     }
-    void StopPreview(){preview?.Dispose();preview=null;opened?.Dispose();opened=null;listening=null;}
+    void StopPreview(){previewCut=null;preview?.Dispose();preview=null;opened?.Dispose();opened=null;listening=null;}
     bool loadingPreview,waitPaused;
     System.Threading.CancellationTokenSource audition;
     void UpdatePlayback(){
@@ -221,6 +247,7 @@ public partial class VoxWindow {
         waitPaused=loadingPreview=false;StopPreview();UpdatePlayback();
     }
     void Silence(object s,RoutedEventArgs e){
+        if(!advancing)playlistRunning=false;
         generation++;airSelection=null;if(audio!=null)audio.Playing=null;playingClip=null;headQueue.ClearBuffer();CancelAudition();if(s!=null)Status.Text="Саундпад остановлен.";
     }
     static WaveStream OpenTrack(Clip c){
@@ -249,10 +276,10 @@ public partial class VoxWindow {
         if(src.WaveFormat.Channels!=1)throw new InvalidDataException("Нужен моно или стереофайл.");
         return src.WaveFormat.SampleRate==48000?src:new WdlResamplingSampleProvider(src,48000);
     }
-    void Listen(WaveStream file,float volume,Clip clip=null){
+    void Listen(WaveStream file,float volume,Clip clip=null,double from=0){
         if(BlockPreview()){file.Dispose();return;}
         StopPreview();opened=file;
-        listening=new VolumeSampleProvider(clip==null?ConvertAudio(file):new CutProvider(file,clip,comm.Level)){Volume=volume};
+        listening=new VolumeSampleProvider(clip==null?ConvertAudio(file):(previewCut=new CutProvider(file,clip,comm.Level,Studio.FadeMs,from,advancing))){Volume=volume};
         preview=new WaveOutEvent{DeviceNumber=HeadDevice(),DesiredLatency=100};
         preview.Init(new SampleToWaveProvider16(listening));preview.Play();UpdatePlayback();
     }
@@ -280,19 +307,26 @@ public partial class VoxWindow {
             pickedClip=c;ShelfView(null,null);SavePrefs();Status.Text="Сохранено • "+c.Name;
         }catch(Exception ex){Status.Text=ex.Message;}
     }
-    async void PlayAir(Clip c){
+    async void PlayAir(Clip c,double from=0,bool replace=false){
         var engine=audio;
         if(engine==null){Status.Text="Сначала включи передачу на нижней панели.";return;}
-        var previous=six.Layers?audio.Playing:null;
+        if(!advancing)playlistRunning=false;
+        var previous=six.Layers&&!replace?audio.Playing:null;
         if(previous!=null&&previous.Tracks.Count(p=>!p.Finished)>=4){Status.Text="Уже звучат четыре трека.";return;}
         if(previous==null)Silence(null,null);else CancelAudition();
         RememberSound(c);EnsureHeadphones();int ticket=generation;
         var play=new PlayItem{Clip=c,Gain=c.Volume/100f};playingClip=c;airSelection=c;
         if(sceneChange&&sceneTrack==c)scenePart=play;
         engine.Playing=new MixGroup(play,previous);UpdatePlayback();
-        bool balance=comm.Level;
-        try{await Task.Run(()=>{using var src=OpenTrack(c);play.Pump(new CutProvider(src,c,balance),()=>ticket==generation);});}
-        catch(Exception ex){play.Done=true;if(ticket==generation)Status.Text=ex.Message;}
+        bool balance=comm.Level,once=advancing;
+        int fade=Studio.FadeMs;
+        try{await Task.Run(()=>{
+            using var src=OpenTrack(c);
+            var cut=new CutProvider(src,c,balance,fade,from,once);
+            play.Length=cut.Length;play.Position=cut.Played;play.Loop=c.Loop&&!once;
+            play.Pump(cut,()=>ticket==generation);
+        });}
+        catch(Exception ex){LogIssue("pad-decode");play.Done=true;if(ticket==generation)Status.Text=ex.Message;}
     }
 }
 

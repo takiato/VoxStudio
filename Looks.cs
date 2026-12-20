@@ -42,8 +42,21 @@ public partial class VoxWindow {
         return bytes;
     }
     void HoverSound(object sender,System.Windows.Input.MouseEventArgs e)=>ClickTone(true);
-    void ClickTone(bool hover){
-        if(Sharing||Chimes.IsChecked!=true||!IsVisible)return;
+    readonly byte[][] ticks=Enumerable.Range(0,9).Select(i=>TickSound(510+i*62,.017)).ToArray();
+    long nextTick;
+    void SliderTick(object sender,RoutedPropertyChangedEventArgs<double> e){
+        if(e.OriginalSource is not Slider bar||bar==seekBar||restoring||changingVoice||starting||!bar.IsVisible||
+           !(bar.IsMouseCaptureWithin||bar.IsKeyboardFocusWithin&&
+           (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Left)||System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Right)||
+            System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Up)||System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Down))))return;
+        long now=Environment.TickCount64;
+        if(now<nextTick)return;
+        nextTick=now+65;
+        int n=(int)Math.Round(8*(bar.Value-bar.Minimum)/Math.Max(.001,bar.Maximum-bar.Minimum));
+        ClickTone(false,ticks[Math.Clamp(n,0,8)]);
+    }
+    void ClickTone(bool hover,byte[] tick=null){
+        if(LocalOff||Chimes.IsChecked!=true||!IsVisible)return;
         long now=Environment.TickCount64;
         if(hover&&now<nextHover)return;
         if(hover)nextHover=now+105;
@@ -53,7 +66,7 @@ public partial class VoxWindow {
                 uiOutput=new WaveOutEvent{DeviceNumber=HeadDevice(),DesiredLatency=45,NumberOfBuffers=3};
                 uiOutput.Init(uiBuffer);uiOutput.Play();
             }
-            var chunk=hover?hoverSample:clickSample;
+            var chunk=tick??(hover?hoverSample:clickSample);
             uiBuffer.AddSamples(chunk,0,chunk.Length);lastClick=now;
         }catch{uiOutput?.Dispose();uiOutput=null;}
     }
@@ -79,7 +92,38 @@ public partial class VoxWindow {
         if(t.Length!=6||!int.TryParse(t,System.Globalization.NumberStyles.HexNumber,System.Globalization.CultureInfo.InvariantCulture,out int num))return false;
         result=Color.FromRgb((byte)(num>>16),(byte)(num>>8),(byte)num);return true;
     }
+    Clip tintClip;
+    static readonly string[] cardPalette={"#8851FC","#10BDA3","#F7518C","#477BFF","#FD8B38","#22A5EF","#C54FF4","#E44C57","#57B75B","#DDAC1B","#4D5BE8","#9F68FA","#0CBAC9","#EA607A","#91A73F","#5A8DDF"};
+    static (string ink,Brush face) CardColors(Clip clip){
+        if(!ParseTint(clip.Tint??"",out Color c)){
+            // Clip IDs are random. Stable fallback also works for old libraries.
+            uint n=0;foreach(char ch in clip.Id)n=unchecked(n*31+ch);
+            ParseTint(cardPalette[n%cardPalette.Length],out c);
+        }
+        Color Mix(byte b,double amount){
+            byte Channel(byte x)=>(byte)(x*amount+b*(1-amount));
+            return Color.FromRgb(Channel(c.R),Channel(c.G),Channel(c.B));
+        }
+        var brush=new LinearGradientBrush(Mix(20,.27),Mix(24,.09),45);brush.Freeze();
+        return (Mix(255,.55).ToString(),brush);
+    }
+    void PickCardColor(object sender,RoutedEventArgs e){
+        if(web||pickedClip==null)return;
+        tintClip=pickedClip;
+        TintTitle.Text="Цвет карточки";RandomTint.Visibility=Visibility.Visible;
+        if(!ParseTint(tintClip.Tint??"",out var c)){
+            uint n=0;foreach(char ch in tintClip.Id)n=unchecked(n*31+ch);
+            ParseTint(cardPalette[n%cardPalette.Length],out c);
+        }
+        FromColor(c);TintPanel.Visibility=Visibility.Visible;PaintSample(true);Fade(TintPanel);Hex.Focus();Hex.SelectAll();
+    }
+    void RollTint(object sender,RoutedEventArgs e){
+        if(tintClip==null)return;
+        string pick;do{pick=cardPalette[Random.Shared.Next(cardPalette.Length)];}while(pick==Hex.Text);
+        ParseTint(pick,out var c);FromColor(c);PaintSample(true);
+    }
     void PickColor(object s,RoutedEventArgs e){
+        tintClip=null;TintTitle.Text="Цвет акцента";RandomTint.Visibility=Visibility.Collapsed;
         TintPanel.Visibility=Visibility.Visible;
         FromColor(accentColor);
         PaintSample(true);Fade(TintPanel);Hex.Focus();Hex.SelectAll();
@@ -116,9 +160,13 @@ public partial class VoxWindow {
     }
     void TintUp(object s,System.Windows.Input.MouseButtonEventArgs e)=>((UIElement)s).ReleaseMouseCapture();
     void Swatch(object s,RoutedEventArgs e){FromColor(((SolidColorBrush)((Button)s).Background).Color);PaintSample(true);}
-    void CancelTint(object s,RoutedEventArgs e){TintPanel.Visibility=Visibility.Collapsed;AccentChoice.Focus();}
+    void CancelTint(object s,RoutedEventArgs e){TintPanel.Visibility=Visibility.Collapsed;if(tintClip!=null){tintClip=null;ListenClip.Focus();}else AccentChoice.Focus();}
     void AcceptTint(object s,RoutedEventArgs e){
         if(!ParseTint(Hex.Text,out var c)){TintError.Text="Нужен цвет в формате #RRGGBB";return;}
+        if(tintClip!=null){
+            tintClip.Tint=$"#{c.R:X2}{c.G:X2}{c.B:X2}";
+            CancelTint(null,null);RenderPads();SavePrefs();return;
+        }
         ex5.Accent=$"#{c.R:X2}{c.G:X2}{c.B:X2}";
         PaintLook();SavePrefs();CancelTint(null,null);
     }

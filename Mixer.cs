@@ -11,7 +11,7 @@ public partial class VoxWindow {
     int drag=-1;
     bool testing;
     float[] before,after;
-    Tone CurrentTone()=>new((double[])eq.Clone(),Comp.Value/100,DeEss.Value/100,Room.Value/100,NoiseAI.IsChecked==true,voice,BlendLayer(),BlendRatio.Value/100,EarlyDrive.IsChecked==true);
+    Tone CurrentTone()=>new((double[])eq.Clone(),Comp.Value/100,DeEss.Value/100,Room.Value/100,NoiseAI.IsChecked==true,voice,BlendLayer(),BlendRatio.Value/100,EarlyDrive.IsChecked==true,resonance,clickFilter,roomTails);
     double[] CaptureMix()=>eq.Concat(new[]{Comp.Value,DeEss.Value,Room.Value,NoiseAI.IsChecked==true?1d:0d}).ToArray();
     void RestoreMix(double[] v){
         if(v?.Length!=14)v=new double[14];
@@ -154,10 +154,11 @@ public partial class VoxWindow {
                 double noise=TypicalLevel(ready.TestIn,9600,177600,.70);
                 double speech=TypicalLevel(ready.TestIn,211200,480000,.75);
                 if(speech<Math.Max(.0004,noise*1.6)){Status.Text="Речь не отличается от фона. Повтори калибровку.";return;}
+                NoiseAI.IsChecked=noise>.003&&!ready.NoModel;clickFilter=noise>.002;roomTails=noise>.006;
                 EnableCleanup();Tune1.Value=noise>.006?34:noise>.001?27:18;AutoFloor.IsChecked=six.Smart=true;MixView(1);
                 Tune0.Value=Math.Clamp(Math.Round(20*Math.Log10(Math.Min(speech*.38,Math.Max(.0001,noise)*2.2))),-65,-25);
                 Tune2.Value=Math.Clamp(Math.Round(20*Math.Log10(.09/speech)),-12,12);
-                RefreshAudio();SavePrefs();if(!savedOK)return;
+                Comp.Value=speech>.12?36:24;SyncAudioOptions();RefreshAudio();SavePrefs();if(!savedOK)return;
                 Status.Text=$"Готово • порог {Tune0.Value} dB, усиление {Tune2.Value} dB";
             }else{
                 before=ready.TestIn.ToArray();after=ready.TestOut.ToArray();Status.Text=ready.NoModel?"Тест завершён без RNNoise. Библиотека недоступна.":Sharing?"Для сравнения выключи режим демонстрации.":"Запись готова • сравни «До» и «После».";
@@ -166,7 +167,7 @@ public partial class VoxWindow {
         finally{probe?.Dispose();probe=null;testing=false;UpdateComparison();Toggle.IsEnabled=true;Mic.IsEnabled=true;}
     }
     void UpdateComparison(){
-        CompareBefore.IsEnabled=CompareAfter.IsEnabled=before!=null&&after!=null&&!testing&&!Sharing;
+        CompareBefore.IsEnabled=CompareAfter.IsEnabled=before!=null&&after!=null&&!testing&&!LocalOff;
     }
     void Compare(object s,RoutedEventArgs e){
         var buffer=TagInt(s)==0?before:after;

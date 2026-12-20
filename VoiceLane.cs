@@ -6,9 +6,12 @@ sealed class VoiceLane {
     readonly float[] history=new float[4096],delay=new float[38400];
     int head,echoHead,mode=-1;
     double phase,carrier,low,high,step,robot,robotStep,drive,norm,echo,scale;
-    public void Idle()=>mode=-1;
+    Settings configured; Layer configuredLayer;
+    public void Idle(){mode=-1;configured=null;configuredLayer=null;}
     public void Prepare(Settings s,Layer extra){
         if(s.Dry){Idle();return;}
+        if(ReferenceEquals(s,configured)&&ReferenceEquals(extra,configuredLayer))return;
+        configured=s;configuredLayer=extra;
         int next=extra?.Mode??s.T.Mode;
         if(mode!=next){
             Array.Clear(history);Array.Clear(delay);Array.Clear(layer);

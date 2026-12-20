@@ -12,6 +12,10 @@ public partial class VoxWindow {
     async void SearchPads(object s,RoutedEventArgs e){
         CancelAudition();page=0;search=Query.Text.Trim();
         if(!web||search==""){RenderPads();return;}
+        if(!Streaming){
+            Studio.Searches.Remove(search);Studio.Searches.Insert(0,search);
+            if(Studio.Searches.Count>12)Studio.Searches.RemoveRange(12,Studio.Searches.Count-12);
+        }
         int token=++searchId;
         PadInfo.Text="Ищем на Wikimedia Commons…";
         try{

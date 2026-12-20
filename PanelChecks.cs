@@ -1,0 +1,57 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.IO;
+using System.Text.Json;
+
+public partial class VoxWindow {
+    static bool verification;
+    static void VerifyPanels(){
+        verification=true;
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        var shell=new VoxWindow();
+        shell.VerifyLayout();
+        GC.KeepAlive(app);
+    }
+    void VerifyLayout(){
+        var canvas=(FrameworkElement)Content;
+        void Layout(){
+            canvas.Measure(new Size(1148,724));
+            canvas.Arrange(new Rect(0,0,1148,724));
+            canvas.UpdateLayout();
+        }
+        Animate.IsChecked=false;
+        Hub.Visibility=Visibility.Visible;
+        for(int font=0;font<3;font++){
+            prefs.TypefaceIndex=font;ApplyTypeface();
+            for(int i=0;i<hubTitles.Length;i++){
+                HubPage(i);Layout();
+                foreach(var pane in new[]{leftPane,rightPane}){
+                    var last=(FrameworkElement)pane.Children[^1];
+                    double end=last.TranslatePoint(new Point(0,last.ActualHeight),pane).Y;
+                    if(end>HubBody.ActualHeight-29+1||end<100)
+                        throw new InvalidDataException($"Panel {i}, font {font}: bottom {end} of {HubBody.ActualHeight-29}");
+                }
+            }
+        }
+        for(int count=4;count<=8;count++){
+            var model=new CustomWheel{Count=count};
+            model.Slots[0]="v1";model.Slots[1]="p"+clips[0].Id;model.Slots[2]="@stop";
+            var ring=new Ring(this,false,0,model);
+            for(int i=0;i<count;i++){
+                double angle=Math.Tau*i/count;
+                ring.Aim(177*Math.Sin(angle),-177*Math.Cos(angle));
+                if(ring.Hot!=i||Code(ring.Choice)!=model.Slots[i])throw new InvalidDataException("Selection");
+            }
+            ring.Aim(0,0);
+            if(ring.Choice!=null)throw new InvalidDataException("Centre");
+        }
+        Hub.Visibility=Visibility.Collapsed;
+        clips[0].Tint="#23AE5F";RenderPads();
+        if(JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(prefs)).Ex.Clips[0].Tint!=clips[0].Tint)
+            throw new InvalidDataException("Card color");
+        for(int i=0;i<6;i++){Go(i);Layout();}
+        for(int i=0;i<6;i++){if(i!=4)SetDesk(i);Layout();}
+        DrawWave();DrawWave();
+        playerClock.Stop();
+    }
+}

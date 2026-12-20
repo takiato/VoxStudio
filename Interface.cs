@@ -25,6 +25,7 @@ public partial class VoxWindow {
         public bool Auto{get;set;}
         public bool Game{get;set;}
         public bool Eco{get;set;}
+        public Workspace Workspace {get;set;}
         public Communication Call{get;set;}=new();
         public bool Share{get;set;}
         public StudioOptions Studio{get;set;}=new();
@@ -39,7 +40,7 @@ public partial class VoxWindow {
     static int TagInt(object sender)=>int.Parse(((FrameworkElement)sender).Tag.ToString());
     void InitFive(){
         prefs.Ex??=new();
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/6.2.1 (Windows desktop audio search; Wikimedia Commons)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/7.0.0 (Windows desktop audio search; Wikimedia Commons)");
         ShareMode.IsChecked=ex5.Share;
         InitSix();InitCall();InitPads();SetupMixer();
         foreach(Button card in Cards.Children)card.MouseEnter+=HoverSound;
@@ -49,7 +50,10 @@ public partial class VoxWindow {
         AutoConnect.IsChecked=ex5.Auto;SwitchGame.IsChecked=ex5.Game;Saver.IsChecked=ex5.Eco;
         Alpha.ValueChanged+=(_,_)=>Opacity=Alpha.Value/100;
         Glow.Click+=(_,_)=>PaintLook();
-        PaintLook();
+        PaintLook();InitHub();
+        AddHandler(Slider.ValueChangedEvent,new RoutedPropertyChangedEventHandler<double>(SliderTick),true);
+        Chimes.Unchecked+=(_,_)=>{uiOutput?.Dispose();uiOutput=null;};
+        MuteLocal.Click+=(_,_)=>{SetSharing();SavePrefs();};
         AddHandler(Button.ClickEvent,new RoutedEventHandler((_,_)=>ClickTone(false)),true);
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(Status,(_,_)=>{
             if((!Streaming||IsVisible&&screenId==2&&testing)&&!string.IsNullOrEmpty(Status.Text)){
@@ -70,7 +74,7 @@ public partial class VoxWindow {
     }
     void Pulse(){
         long now=Environment.TickCount64;
-        if(IsVisible&&!Guide.IsVisible&&!Options.IsVisible&&!TintPanel.IsVisible&&WindowState!=WindowState.Minimized){
+        if(IsVisible&&!Hub.IsVisible&&!Guide.IsVisible&&!Options.IsVisible&&!TintPanel.IsVisible&&WindowState!=WindowState.Minimized){
             if(screenId==0&&Animate.IsChecked==true)DrawWave();
             if(screenId==2)Meters();
         }

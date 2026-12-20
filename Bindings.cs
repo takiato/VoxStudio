@@ -22,7 +22,7 @@ public partial class VoxWindow {
     Viewbox noticeArt;
     string VoiceId=>active==null?"v"+voice:"s"+active.Title;
     void BindLabels(){
-        RefreshDeskKeys();TargetName.Text=VoiceName.Text;
+        RefreshCustomKey();RefreshDeskKeys();TargetName.Text=VoiceName.Text;
         string Get(string id,string fallback)=>ex5.Keys.TryGetValue(id,out var code)?
             (handle!=IntPtr.Zero&&!ext.ContainsValue(id)?"Занято":KeyText(code)):fallback;
         VoiceBind.Content=Get(VoiceId,"Назначить сочетание");
@@ -49,11 +49,14 @@ public partial class VoxWindow {
     }
     void RemoveBinding(string id){
         int i=ext.FirstOrDefault(k=>k.Value==id).Key;
-        if(i>0){UnregisterHotKey(handle,i);ext.Remove(i);}ex5.Keys.Remove(id);
+        if(i>0){ReleaseKey(i);ext.Remove(i);}ex5.Keys.Remove(id);
     }
     void ReadExtra(KeyEventArgs e,Key key){
         e.Handled=true;
         if(e.IsRepeat||key is Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)return;
+        SetExtra(key,(int)Keyboard.Modifiers,KeyInterop.VirtualKeyFromKey(key));
+    }
+    void SetExtra(Key key,int m,int vk){
         var id=extraCapture;extraCapture=null;
         if(key==Key.Delete){
             if(id=="!Talk"&&comm.Push){Hint.Text="Перед снятием клавиши отключи режим удержания.";BindLabels();return;}
@@ -63,7 +66,7 @@ public partial class VoxWindow {
         }
         else if(key==Key.Escape)Hint.Text=Status.Text="Назначение отменено.";
         else{
-            int m=(int)Keyboard.Modifiers,vk=KeyInterop.VirtualKeyFromKey(key);
+
             if(vk<=0||vk>=255||vk==123||System.Numerics.BitOperations.PopCount((uint)m)>2||!Register(nextId,(m<<16)|vk))Status.Text=Hint.Text="Комбинация недоступна или занята. Прежняя привязка сохранена.";
             else{
                 RemoveBinding(id);ext[nextId++]=id;ex5.Keys[id]=(m<<16)|vk;SavePrefs();if(savedOK)Hint.Text=Status.Text="Сохранено • "+KeyText((m<<16)|vk);
@@ -74,7 +77,7 @@ public partial class VoxWindow {
         BindLabels();
     }
     void ExtraAction(int id){
-        if(quitSix||!ext.TryGetValue(id,out string command)||Guide.IsVisible||testing&&command!="!Silence")return;
+        if(quitSix||Hub.IsVisible||!ext.TryGetValue(id,out string command)||Guide.IsVisible||testing&&command!="!Silence")return;
         if(command=="!Talk"){
             if(audio!=null&&comm.Push&&!Options.IsVisible&&!confirming&&bindingClip==null&&
                !(IsActive&&Keyboard.FocusedElement is TextBox)&&ex5.Keys.TryGetValue(command,out int code)&&TalkDown(code))
@@ -132,12 +135,13 @@ public partial class VoxWindow {
             if(index>=0&&cable>=0&&hasReturn&&(!Guarded||!SystemInput(reconnectName))){Mic.SelectedIndex=index;Switch(null,null);}
             renew=audio==null;
         }
-        if(Options.IsVisible||Guide.IsVisible||extraCapture!=null||recording>=0||quiet||scenePrior!=null||liveRing!=null||confirming||bindingClip!=null||SwitchGame.IsChecked!=true||ex5.Games.Count==0||testing)return;
+        StudioTick();
+        if(Hub.IsVisible||Options.IsVisible||Guide.IsVisible||extraCapture!=null||recording>=0||quiet||scenePrior!=null||liveRing!=null||confirming||bindingClip!=null||SwitchGame.IsChecked!=true||ex5.Games.Count==0&&Studio.Games.Count==0&&gamePrior==null||testing)return;
         try{
             GetWindowThreadProcessId(GetForegroundWindow(),out uint pid);
             using var process=Process.GetProcessById((int)pid);
             var current=process.ProcessName.ToLowerInvariant();
-            if(previousProgram!=current&&ex5.Games.TryGetValue(current,out var id))SwitchVoice(id);
+            if(previousProgram!=current)SwitchGameProfile(current);
             previousProgram=current;
         }catch(ArgumentException){}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
     }
@@ -207,7 +211,26 @@ public partial class VoxWindow {
             if(args.ClickCount==2)RestoreWindow();
             else if(args.LeftButton==System.Windows.Input.MouseButtonState.Pressed)panel.DragMove();
         };
-        panel.Closed+=(_,_)=>{mini=null;miniContent=null;miniLabel=null;};
+        var logo=((Grid)miniContent.Child).Children[0] as FrameworkElement;
+        logo.Cursor=Cursors.Hand;logo.ToolTip="Избранные голоса и звуки";
+        var quick=new System.Windows.Controls.Primitives.Popup{PlacementTarget=logo,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,AllowsTransparency=true,StaysOpen=false,PopupAnimation=System.Windows.Controls.Primitives.PopupAnimation.Fade};
+        logo.MouseLeftButtonDown+=(_,ev)=>{
+            ev.Handled=true;
+            var grid=new StackPanel();
+            void Section(string title,IEnumerable<Slot> slots){
+                Heading(grid,title);
+                foreach(var entry in slots.Take(4)){
+                    Add(grid,ActionButton(entry.Name,()=>{quick.IsOpen=false;UseSlot(entry);}));
+                }
+            }
+            Section("Голоса",SlotList(false).Where(v=>!Studio.Hidden.Contains(v.Voice)).OrderByDescending(v=>six.Favorites.Contains(v.Voice)));
+            Section("Звуки",SlotList(true).OrderByDescending(v=>v.Track.Star));
+            Add(grid,ActionButton("Остановить звуки",()=>{quick.IsOpen=false;Silence(null,null);},"StopButton"));
+            quick.Child=new Border{Child=grid,Background=Paint("#191921"),CornerRadius=new CornerRadius(14),Width=235,Padding=new Thickness(14)};
+            quick.IsOpen=true;
+        };
+        panel.IsVisibleChanged+=(_,_)=>{if(!panel.IsVisible)quick.IsOpen=false;};
+        panel.Closed+=(_,_)=>{quick.IsOpen=false;mini=null;miniContent=null;miniLabel=null;};
         RefreshMini();panel.Show();
     }
 }

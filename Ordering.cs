@@ -86,6 +86,7 @@ public partial class VoxWindow {
         (ring.Items[a],ring.Items[b])=(ring.Items[b],ring.Items[a]);
         var order=ring.Sounds?comm.ClipOrder:comm.VoiceOrder;
         order.Clear();order.AddRange(ring.Items.Select(v=>v.Voice??v.Track.Id));
+        if(!ring.Sounds)order.AddRange(Studio.Hidden.Where(id=>!order.Contains(id)));
         DisplayRing();SavePrefs();
     }
 }

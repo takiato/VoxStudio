@@ -33,6 +33,7 @@ public partial class VoxWindow {
     }
     static readonly string[] soundColors={"#79ECD8","#F895BD","#CDB2FF","#FFD28D","#88BDFD","#FFAC97","#B5E384","#9A9AFF"};
     FrameworkElement WheelArt(Slot slot,int index){
+        if(slot.Voice?.StartsWith("@")==true)return Caption(slot.Voice switch{"@stop"=>"■","@safe"=>"FX","@random"=>"?","@sound"=>"♫","@repeat"=>"↻","@pause"=>"Ⅱ","@replay"=>"REC",_=>"S"+(slot.Voice[^1]-'0'+1)},30,"#BAA1FF");
         if(slot.Art>=0)return (FrameworkElement)((DataTemplate)FindResource("WheelVoice"+slot.Art)).LoadContent();
         string file=slot.Track?.Cover;
         if(!Streaming&&slot.User!=null)ex5.Photos.TryGetValue(slot.User.Title,out file);
@@ -45,8 +46,8 @@ public partial class VoxWindow {
                 StrokeLineJoin=PenLineJoin.Round,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round};
             var canvas=new Canvas{Width=24,Height=24};canvas.Children.Add(copy);return canvas;
         }
-        var color=soundColors[index];
-        var bg=new Border{Width=54,Height=54,CornerRadius=new CornerRadius(17),Background=Paint("#23"+color[1..])};
+        var color=slot.Track==null?soundColors[index]:CardColors(slot.Track).ink;
+        var bg=new Border{Width=54,Height=54,CornerRadius=new CornerRadius(17),Background=Paint("#23"+color[^6..])};
         var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         for(int j=0;j<7;j++)row.Children.Add(new Border{Width=3.4,Height=7+Math.Abs(Math.Sin(index*3.3+j*1.62+.3))*23,
             Background=Paint(color),Margin=new Thickness(1.1,0,1.1,0),CornerRadius=new CornerRadius(2)});
@@ -58,15 +59,48 @@ public partial class VoxWindow {
         internal readonly List<Slot> Items;
         internal readonly bool Sounds;
         internal int Page,Hot=-1;
-        internal int Pages=>Math.Max(1,(Items.Count+7)/8);
+        internal readonly CustomWheel Custom;
+        int Count=>Custom?.Count??8;
+        internal int Pages=>Math.Max(1,(Items.Count+Count-1)/Count);
         internal Slot Choice=>Hot<0?null:Items.ElementAtOrDefault(Page*8+Hot);
         readonly Brush[] fill=new Brush[8];
         T Get<T>(string key) where T:FrameworkElement=>(T)Root.FindName(key);
-        internal Ring(VoxWindow app,bool sounds,int page){
-            this.app=app;Sounds=sounds;Items=app.SlotList(sounds);Page=Math.Clamp(page,0,Pages-1);
+        internal Ring(VoxWindow app,bool sounds,int page,CustomWheel custom=null){
+            Custom=custom;
+            this.app=app;Sounds=sounds;Items=custom==null?app.SlotList(sounds):app.ResolveSlots(custom);
+            if(custom==null&&!sounds)Items.RemoveAll(v=>app.Studio.Hidden.Contains(v.Voice));
+            if(custom==null&&sounds&&app.gameFolder!=null)Items.RemoveAll(v=>v.Track.Folder!=app.gameFolder);
+            Page=Math.Clamp(page,0,Pages-1);
             Root=(Canvas)((DataTemplate)app.FindResource("WheelSurface")).LoadContent();
             for(int i=0;i<8;i++)fill[i]=Get<ShapePath>("Slice"+i).Fill;
-            Get<TextBlock>("WheelKind").Text=sounds?"САУНДПАД":"ГОЛОСА";DrawPage();
+            if(Count!=8)ResizeSlices();
+            var title=Get<TextBlock>("WheelKind");title.MaxWidth=180;title.TextTrimming=TextTrimming.CharacterEllipsis;
+            title.Text=custom==null?(sounds?"САУНДПАД":"ГОЛОСА"):app.Streaming?"МОЙ КРУГ":custom.Name;
+            DrawPage();
+        }
+        void ResizeSlices(){
+            for(int i=0;i<8;i++){
+                var slice=Get<ShapePath>("Slice"+i);
+                var panel=(StackPanel)Get<Viewbox>("Art"+i).Parent;
+                if(i>=Count){slice.Visibility=panel.Visibility=Visibility.Collapsed;continue;}
+                double a=Math.Tau*i/Count,half=Math.PI/Count-.017;
+                Point At(double angle,double radius)=>new(260+Math.Sin(angle)*radius,260-Math.Cos(angle)*radius);
+                var part=new StreamGeometry();
+                using(var c=part.Open()){
+                    c.BeginFigure(At(a-half,245),true,true);
+                    c.ArcTo(At(a+half,245),new Size(245,245),0,false,SweepDirection.Clockwise,true,false);
+                    c.LineTo(At(a+half,112),true,false);
+                    c.ArcTo(At(a-half,112),new Size(112,112),0,false,SweepDirection.Counterclockwise,true,false);
+                }
+                part.Freeze();slice.Data=part;
+                var edge=Get<ShapePath>("Edge"+i);
+                edge.Data=new PathGeometry(new[]{new PathFigure(At(a-half+.04,249),new PathSegment[]{
+                    new ArcSegment(At(a+half-.04,249),new Size(249,249),0,false,SweepDirection.Clockwise,true)},false)});
+                Point pos=At(a,178);Canvas.SetLeft(panel,pos.X-56);Canvas.SetTop(panel,pos.Y-39);
+            }
+        }
+        internal int Index(double x,double y){
+            return (int)Math.Floor(Math.Atan2(x,-y)*Count/Math.Tau+Count+.5)%Count;
         }
         internal void Turn(int direction){
             if(Pages<=1)return;
@@ -86,7 +120,7 @@ public partial class VoxWindow {
             Get<TextBlock>("WheelPage").Text=$"{Page+1} из {Pages}";
             Hot=-2;Highlight(-1);
         }
-        void Highlight(int next){
+        internal void Highlight(int next){
             if(next==Hot)return;
             Hot=next;
             for(int i=0;i<8;i++){
@@ -95,16 +129,16 @@ public partial class VoxWindow {
                 slice.Stroke=Paint(i==Hot?"#C8AAFF":"#49435F");
                 Get<ShapePath>("Edge"+i).Visibility=i==Hot?Visibility.Visible:Visibility.Collapsed;
             }
-            var name=Choice?.Name??(Items.Count==0?"Нет звуков":Sounds?"Выбери звук":"Выбери голос");
+            var name=Choice?.Name??(Custom!=null?(Hot<0?"Выбери сектор":"Свободно"):Items.Count==0?"Нет звуков":Sounds?"Выбери звук":"Выбери голос");
             var block=Get<TextBlock>("WheelChoice");
             FitTitle(block,name,184,21,14);
             block.MaxHeight=block.TextWrapping==TextWrapping.Wrap?39:31;
-            Get<TextBlock>("WheelHint").Text=Choice==null?"Центр отменяет":!Sounds?"Применить":
+            Get<TextBlock>("WheelHint").Text=Choice==null?"Центр отменяет":Choice.Track==null?"Применить":
                 app.audio!=null?"В эфир":app.Sharing?"Прослушивание выкл.":"В наушники";
         }
         internal void Aim(double x,double y,bool preview=false){
             double r=Math.Sqrt(x*x+y*y);
-            int next=(int)Math.Floor(Math.Atan2(x,-y)*4/Math.PI+8.5)%8;
+            int next=Index(x,y);
             if(r<112||(preview&&r>248)||Page*8+next>=Items.Count)next=-1;
             Highlight(next);
             var dot=Get<FrameworkElement>("Aim");
@@ -162,6 +196,7 @@ public partial class VoxWindow {
     void UseSlot(Slot slot){
         if(testing||slot==null)return;
         if(slot.Track!=null){if(clips.Contains(slot.Track))TriggerClip(slot.Track);}
+        else if(slot.Voice.StartsWith("@"))WheelAction(slot.Voice);
         else SwitchVoice(slot.Voice);
     }
     [StructLayout(LayoutKind.Sequential)] struct DeviceRegistration {
@@ -210,8 +245,8 @@ public partial class VoxWindow {
         }
     }
     static bool Down(int key)=>(GetAsyncKeyState(key)&0x8000)!=0;
-    void BeginWheel(bool sounds,int code){
-        if(quitSix||liveRing!=null||Guide.IsVisible||Options.IsVisible||TintPanel.IsVisible||bindingClip!=null||testing||confirming||!Down(code&255))return;
+    void BeginWheel(bool sounds,int code,CustomWheel custom=null){
+        if(quitSix||liveRing!=null||Hub.IsVisible||Guide.IsVisible||Options.IsVisible||TintPanel.IsVisible||bindingClip!=null||testing||confirming||!Down(code&255))return;
         if(sounds&&clips.Count==0){Status.Text="Сначала добавь звук в саундпад.";return;}
         try{
             wheelOwner=GetForegroundWindow();wheelChord=code;startPoint=Forms.Cursor.Position;
@@ -223,21 +258,22 @@ public partial class VoxWindow {
                 var h=new WindowInteropHelper(wheelWindow).EnsureHandle();
                 SetWheelStyle(h,-20,GetWheelStyle(h,-20)|0x08000000|0x80|0x20);
             }
-            var ring=liveRing=new Ring(this,sounds,wheelPages[sounds?1:0]);
+            var ring=liveRing=new Ring(this,sounds,custom==null?wheelPages[sounds?1:0]:0,custom);
             var view=new Viewbox{Child=ring.Root,RenderTransformOrigin=new Point(.5,.5)};
-            wheelWindow.Content=view;
+            wheelWindow.Content=view;wheelWindow.Opacity=(custom?.Opacity??100)/100d;
             var hwnd=new WindowInteropHelper(wheelWindow).Handle;
             SetWindowPos(hwnd,new IntPtr(-1),bounds.Left+20,bounds.Top+20,0,0,0x11);
             double dpi=VisualTreeHelper.GetDpi(wheelWindow).DpiScaleX;
-            int width=(int)Math.Min(520*dpi,Math.Min(bounds.Width,bounds.Height)*.86);
+            int width=(int)Math.Min(520*dpi*(custom?.Size??100)/100,Math.Min(bounds.Width,bounds.Height)*.86);
             unit=width/520d;
             int x=Math.Clamp(startPoint.X-width/2,bounds.Left,bounds.Right-width);
             int y=Math.Clamp(startPoint.Y-width/2,bounds.Top,bounds.Bottom-width);
+            if(custom?.Center==true){x=bounds.Left+(bounds.Width-width)/2;y=bounds.Top+(bounds.Height-width)/2;}
             wheelWindow.Width=wheelWindow.Height=width/dpi;
             SetWindowPos(hwnd,new IntPtr(-1),x,y,width,width,0x10);
             wheelX=x+width*.5;wheelY=y+width*.5;
             var cursor=new CursorState{Size=Marshal.SizeOf<CursorState>()};
-            locked=GetCursorInfo(ref cursor)&&(cursor.Flags&1)==0;
+            locked=custom?.Center==true||GetCursorInfo(ref cursor)&&(cursor.Flags&1)==0;
             mouseMoved=false;rawX=rawY=scrollTotal=0;rawOn=StartMouse(true);wheelSince=Environment.TickCount64;
             wheelWindow.Show();
             if(comm.Motion==1)Fade(view);
@@ -276,8 +312,8 @@ public partial class VoxWindow {
         var ring=liveRing;liveRing=null;
         if(wheelWindow!=null){wheelWindow.Hide();wheelWindow.Content=null;}
         if(ring==null)return;
-        wheelPages[ring.Sounds?1:0]=ring.Page;
+        if(ring.Custom==null)wheelPages[ring.Sounds?1:0]=ring.Page;
         if(apply&&!quitSix&&ring.Choice!=null)UseSlot(ring.Choice);
-        if(!quitSix&&screenId==5&&deskIndex==0){showSounds=ring.Sounds;DisplayRing();}
+        if(ring.Custom==null&&!quitSix&&screenId==5&&deskIndex==0){showSounds=ring.Sounds;DisplayRing();}
     }
 }

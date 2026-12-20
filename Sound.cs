@@ -5,7 +5,11 @@ record Settings(double Pitch,double Robot,double Echo,double Drive,double Gain, 
 
 sealed partial class Sound : IDisposable {
     readonly WaveInEvent input = new();
-    readonly WaveOutEvent output = new();
+    IWavePlayer output;
+    NAudio.CoreAudioApi.MMDevice endpoint;
+    public bool UseWasapi;
+    public int Cushion;
+    public string Backend=>output is WasapiOut?"WASAPI":"WaveOut";
     readonly BufferedWaveProvider queue = new(new WaveFormat(48000,16,2)){
         BufferDuration=TimeSpan.FromMilliseconds(180), DiscardOnBufferOverflow=true };
     VoiceLane mainLane=new(),otherLane=new(),oldMain=new(),oldOther=new();
@@ -27,8 +31,8 @@ sealed partial class Sound : IDisposable {
         double y=lane.Render(x,state);
         return state.T.Alternate==null?y:y+(second.Render(x,state)-y)*state.T.Blend;
     }
-    static double Ceiling(double x,bool safe,bool soft){
-        if(!safe)return OutputLevel(x,soft);
+    static double Master(double x,bool safe){
+        if(!safe)return Math.Clamp(x,-1,1);
         double a=Math.Abs(x);
         return a<=.55?x:Math.CopySign(.55+.24*Math.Tanh((a-.55)/.24),x);
     }
@@ -40,25 +44,52 @@ sealed partial class Sound : IDisposable {
     public volatile Settings State;
     public volatile float Peak,InPeak;
     public bool Economy;
+    public int Mode;
+    public volatile float DuckLevel=.24f,PadLevel=1,BlockCost,MaxBlock;
+    public volatile int LateBlocks;
+    float sentLevel=1;
+    public int FrameMs=>Economy?20:10;
+    public int TargetMs=>(Economy?75:Mode switch{2=>24,3=>60,_=>36})+Cushion;
     volatile bool closing;
     public void Start(int mic,int cable,Action<string> failed){
         input.DeviceNumber=mic;
         input.WaveFormat=new WaveFormat(48000,16,1);
-        input.BufferMilliseconds=Economy?20:10;
+        input.BufferMilliseconds=FrameMs;
         input.NumberOfBuffers=4;
         local=cable<0;
-        if(!local)output.DeviceNumber=cable;
-        output.DesiredLatency=Economy?75:36;
-        output.NumberOfBuffers=3;
+        if(!local&&UseWasapi){
+            try{
+                using var devices=new NAudio.CoreAudioApi.MMDeviceEnumerator();
+                string cableName=WaveOut.GetCapabilities(cable).ProductName;
+                foreach(var dev in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.DeviceState.Active)){
+                    if(endpoint==null&&cableName.Length>0&&dev.FriendlyName.StartsWith(cableName,StringComparison.OrdinalIgnoreCase))endpoint=dev;
+                    else dev.Dispose();
+                }
+                if(endpoint!=null){
+                    output=new WasapiOut(endpoint,NAudio.CoreAudioApi.AudioClientShareMode.Shared,true,TargetMs);
+                    output.Init(queue);
+                }
+            }catch{output?.Dispose();output=null;endpoint?.Dispose();endpoint=null;}
+        }
+        if(!local&&output==null){
+            output=new WaveOutEvent{DeviceNumber=cable,DesiredLatency=TargetMs,NumberOfBuffers=3};
+            output.Init(queue);
+        }
         input.DataAvailable+=Process;
         input.RecordingStopped+=(_,e)=>{if(!closing) failed(e.Exception?.Message??"Микрофон отключён");};
-        output.PlaybackStopped+=(_,e)=>{if(!closing) failed(e.Exception?.Message??"Кабель отключён");};
-        if(!local){output.Init(queue);output.Play();}
+        if(!local)output.PlaybackStopped+=(_,e)=>{if(!closing) failed(e.Exception?.Message??"Кабель отключён");};
+        if(!local)output.Play();
         input.StartRecording();
     }
     byte[] data=[],phones=[];
     float[] block=[],backing=[];
-    void Process(object sender,WaveInEventArgs e){lock(sync)ProcessLocked(e);}
+    void Process(object sender,WaveInEventArgs e){
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        lock(sync)ProcessLocked(e);
+        float cost=(float)System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        BlockCost+=(cost-BlockCost)*.04f;MaxBlock=Math.Max(cost,MaxBlock*.998f);
+        if(e.BytesRecorded>0&&cost>e.BytesRecorded/96f)LateBlocks++;
+    }
     static double OutputLevel(double x,bool soft){
         if(soft&&Math.Abs(x)>.8)return Math.Sign(x)*(.8+.2*Math.Tanh((Math.Abs(x)-.8)*5));
         return Math.Clamp(x,-1,1);
@@ -74,7 +105,7 @@ sealed partial class Sound : IDisposable {
             mainLane.Idle();otherLane.Idle();fadeLeft=hold=0;previous=null;
             onset=env=dc=tracker=baseTone=sibilance=0;speaking=false;
             Array.Clear(roomA);Array.Clear(roomB);bands.Clear();last=null;
-            if(model!=IntPtr.Zero){Destroy(model);model=IntPtr.Zero;}
+            ResetNoise();
         }
         Muted=mute;
         bool reset=s.Dry!=previousDry||last?.Mode!=s.T.Mode;
@@ -95,8 +126,10 @@ sealed partial class Sound : IDisposable {
             if(s.T.Alternate!=null)otherLane.Prepare(s,s.T.Alternate);else otherLane.Idle();
         }
         if(data.Length!=e.BytesRecorded*2){data=new byte[e.BytesRecorded*2];phones=new byte[data.Length];block=new float[e.BytesRecorded/2];backing=new float[block.Length];}
+        if(!s.T.Neural&&noiseActive)ResetNoise();
         var samples=mute?block:Prepare(s,e);
         if(mute)InPeak=0;
+        float transient=mute||!s.T.Transients?1:DetectTransient(samples);
         var play=Playing;
         var sink=Headset;
         bool monitor=Monitor,sendPhones=!local&&sink!=null&&(monitor||play!=null);
@@ -105,12 +138,12 @@ sealed partial class Sound : IDisposable {
         int count=play?.Mix(backing)??0;
         double threshold=mute?s.Threshold:NoiseThreshold(samples,s);
         ActualThreshold=(float)(20*Math.Log10(Math.Max(1e-6,threshold)));
-        bool duck=Ducking;
+        bool duck=Ducking;float targetDuck=DuckLevel,targetPad=PadLevel;
         double peak=0;
         for(int i=0;i<e.BytesRecorded;i+=2){
             double x=0;
             if(!mute){
-                x=samples[i/2];
+                x=samples[i/2]*transient;
                 dc+=.011065*(x-dc);
                 if(s.Filter)x-=dc;
                 double magnitude=Math.Abs(x);
@@ -120,10 +153,12 @@ sealed partial class Sound : IDisposable {
                 else if(env<threshold*.68)speaking=false;
                 if(speaking)hold=5760;
                 else if(hold>0)hold--;
-                double target=hold>0 ? 1 : s.Floor;
+                double target=hold>0 ? (s.T.Tails&&!speaking?.42:1) : s.Floor;
                 open+=(target>open ? .013:.00065)*(target-open);
-                double wanted=hold>0?Math.Clamp(.135/Math.Max(.001,env),.45,3.6):1;
-                autom+=(wanted<autom ? .001:.000032)*(wanted-autom);
+                if(s.Auto){
+                    double wanted=hold>0?Math.Clamp(.135/Math.Max(.001,env),.45,3.6):1;
+                    autom+=(wanted<autom ? .001:.000032)*(wanted-autom);
+                }else autom=1;
                 preamp+=.004*(s.Preamp-preamp);
                 x*=preamp*(s.Gate?open:1)*(s.Auto?autom:1);
                 x=Channel(x,s.T);
@@ -138,18 +173,20 @@ sealed partial class Sound : IDisposable {
                 if(!s.Dry&&s.T.Room>0)x=Reverb(x,s.T.Room);
                 if(onset<1){onset=Math.Min(1,onset+1d/240);x*=onset;}
             }
+            // The mic bus ends here. No microphone DSP runs on the soundboard.
+            double voiceSample=s.Soft?OutputLevel(x,true):x;
             if(!local&&memory!=null){
-                memory[memoryIndex]=(short)(OutputLevel(x,s.Soft)*32767);
+                memory[memoryIndex]=(short)(Math.Clamp(voiceSample,-1,1)*32767);
                 if(++memoryIndex==memory.Length)memoryIndex=0;
                 if(memoryCount<memory.Length)memoryCount++;
             }
-            double speechGain=duck&&hold>0 ? .24 : 1;
+            double speechGain=duck&&!mute&&hold>0 ? targetDuck : 1;
             duckGain+=(speechGain<duckGain ? .0014 : .000085)*(speechGain-duckGain);
             double pad=i/2<count?backing[i/2]+duckGain*play.Music[i/2]:0;
-            double voiceSample=x;
-            x=Ceiling(x+pad,safe,s.Soft);
+            sentLevel+=(targetPad-sentLevel)*.01f;
+            x=Master(voiceSample+pad*sentLevel,safe);
             if(sendPhones){
-            short listen=(short)(Ceiling((monitor?voiceSample:0)+pad*foldback,safe,s.Soft)*32767);
+            short listen=(short)(Master((monitor?voiceSample:0)+pad*foldback,safe)*32767);
             BinaryPrimitives.WriteInt16LittleEndian(phones.AsSpan(i*2),listen);
             BinaryPrimitives.WriteInt16LittleEndian(phones.AsSpan(i*2+2),listen);}
             peak=Math.Max(peak,Math.Abs(x));
@@ -170,6 +207,6 @@ sealed partial class Sound : IDisposable {
     }
     public void Dispose(){
         closing=true;
-        try{input.Dispose();}finally{lock(sync){output.Dispose();if(model!=IntPtr.Zero){Destroy(model);model=IntPtr.Zero;}}}
+        try{input.Dispose();}finally{lock(sync){output?.Dispose();endpoint?.Dispose();if(model!=IntPtr.Zero){Destroy(model);model=IntPtr.Zero;}}}
     }
 }

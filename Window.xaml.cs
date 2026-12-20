@@ -11,6 +11,11 @@ using NAudio.Wave;
 
 public partial class VoxWindow:Window {
     [STAThread] public static void Main(string[] args){
+        if(args.Length==1&&args[0]=="--verify-audio"){
+            try{Sound.VerifyBuses();VerifyPanels();}
+            catch(Exception e){Console.Error.WriteLine(e);if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")File.WriteAllText(Path.Combine(Path.GetTempPath(),"vox-ci.log"),e.ToString());Environment.ExitCode=1;}
+            return;
+        }
         if(args.Contains("--remove-startup")){
             using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(runPath,true);
             if(string.Equals(key?.GetValue("VoxStudio") as string,"\""+Environment.ProcessPath+"\"",StringComparison.OrdinalIgnoreCase))key.DeleteValue("VoxStudio",false);
@@ -72,7 +77,8 @@ public partial class VoxWindow:Window {
         MinWidth=MaxWidth=Width;MinHeight=MaxHeight=Height;
         SetupPanels();
         InitWave();
-        LoadPrefs();ApplyTypeface();InitFive();InitUpdates();DrawWave();
+        if(verification)prefs.Scan=false;else LoadPrefs();
+        MuteLocal.IsChecked=prefs.Silent;ApplyTypeface();InitFive();InitUpdates();DrawWave();
         SelectVoice(Math.Clamp(prefs.Voice,0,names.Length-1));
         if(prefs.Save && prefs.Values?.Length==5)
             for(int i=0;i<5;i++)sliders[i].Value=prefs.Values[i];
@@ -167,6 +173,7 @@ public partial class VoxWindow:Window {
         }
         DrawWave();
     }
+    readonly StreamGeometry[] curves=new StreamGeometry[46];
     readonly ScaleTransform[] bars=new ScaleTransform[72];
     int displayed=-1;
     void DrawWave(){
@@ -193,7 +200,7 @@ public partial class VoxWindow:Window {
             double u=j/45d;
             var (sa,ca)=Math.SinCos(3*u+1+phase);
             var (sb,cb)=Math.SinCos(-2*u-phase*.68);
-            var curve=new StreamGeometry();
+            var curve=curves[j]??=new StreamGeometry();
             using(var ctx=curve.Open()){
                 ctx.BeginFigure(new Point(265,85),false,false);
                 for(int i=1;i<=180;i++){
@@ -203,8 +210,7 @@ public partial class VoxWindow:Window {
                     ctx.LineTo(new Point(265+740*t,y),true,true);
                 }
             }
-            curve.Freeze();
-            lines[j].Data=curve;
+            if(lines[j].Data!=curve)lines[j].Data=curve;
         }
     }
     string[] names;
@@ -222,6 +228,7 @@ public partial class VoxWindow:Window {
         public bool StartHidden {get;set;}
         public bool Animate {get;set;}=true;
         public bool Chimes {get;set;}=true;
+        public bool Silent {get;set;}
         public int[] Hotkeys {get;set;}=new[]{0x60056,0,0};
         public bool Remember {get;set;}=true;
         public bool Scan {get;set;}=true;
@@ -237,15 +244,17 @@ public partial class VoxWindow:Window {
         prefs.Ex??=new();
         prefs.Ex.Keys??=new();prefs.Ex.Clips??=new();prefs.Ex.Games??=new();prefs.Ex.Photos??=new();
         prefs.Ex.Clips.RemoveAll(c=>c==null||string.IsNullOrWhiteSpace(c.Id)||string.IsNullOrWhiteSpace(c.Name));
+        ResolveArchive();
         Remember.IsChecked=prefs.Remember;
         SaveVoice.IsChecked=prefs.Save;
         CheckOnStart.IsChecked=prefs.Scan;
     }
     void SavePrefs(){
+        if(verification)return;
         StoreFive();
         prefs.CloseTray=CloseTray.IsChecked==true;
         prefs.StartHidden=StartHidden.IsChecked==true;
-        prefs.Chimes=Chimes.IsChecked==true;
+        prefs.Chimes=Chimes.IsChecked==true;prefs.Silent=MuteLocal.IsChecked==true;
         prefs.Animate=Animate.IsChecked==true;
         prefs.Remember=Remember.IsChecked==true;
         prefs.Scan=CheckOnStart.IsChecked==true;
@@ -254,8 +263,8 @@ public partial class VoxWindow:Window {
         else if(Mic.SelectedItem is string device)prefs.Device=device;
         prefs.Voice=prefs.Save?voice:0;
         prefs.Values=prefs.Save?sliders.Select(x=>x.Value).ToArray():null;
-        prefs.Last=prefs.Save?(scenePrior??safePrior??Capture("Последний",0)):null;
-        prefs.Selected=prefs.Save?(scenePrior!=null?priorActive:safePrior!=null?safeActive:active)?.Title:null;
+        prefs.Last=prefs.Save?(gamePrior??scenePrior??safePrior??Capture("Последний",0)):null;
+        prefs.Selected=prefs.Save?(gamePrior!=null?gameActive:scenePrior!=null?priorActive:safePrior!=null?safeActive:active)?.Title:null;
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             SaveDaily();File.WriteAllText(path+".tmp",JsonSerializer.Serialize(prefs));
@@ -340,9 +349,10 @@ public partial class VoxWindow:Window {
     }
     void Stop(){
         heldKey=0;
-        renew=false;generation++;var old=audio;audio=null;
+        renew=false;generation++;playlistRunning=false;var old=audio;audio=null;
         try{old?.SetMemory(false);old?.Dispose();}catch(Exception ex){Status.Text=ex.Message;}
         if(old!=null){
+            if(Studio.BufferAssist&&(old.Overruns>=2||old.LateBlocks>=5))Studio.Cushion=Math.Min(36,Studio.Cushion+12);
             headset?.Dispose();headset=null;headQueue.ClearBuffer();airSelection=null;
             if(preview==null)playingClip=null;
             UpdatePlayback();
@@ -361,12 +371,12 @@ public partial class VoxWindow:Window {
             reconnectName=Mic.SelectedItem as string;int id=ids[Mic.SelectedIndex];
             if(WaveInEvent.GetCapabilities(id).ProductName!=(string)Mic.SelectedItem||
                !WaveOut.GetCapabilities(cable).ProductName.StartsWith("CABLE Input",StringComparison.OrdinalIgnoreCase)){Scan();return;}
-            dry=quiet||ext.ContainsValue("hold");var current=new Sound{Economy=Saver.IsChecked==true,State=Read(),Headset=Sharing?null:headQueue,Monitor=!Guarded&&MonitorVoice.IsChecked==true};
+            dry=quiet||ext.ContainsValue("hold");var current=new Sound{Economy=Saver.IsChecked==true,Mode=Studio.Mode,UseWasapi=Studio.Wasapi,Cushion=Studio.BufferAssist?Math.Clamp(Studio.Cushion,0,36):0,State=Read(),Headset=LocalOff?null:headQueue,Monitor=!Guarded&&MonitorVoice.IsChecked==true};
             audio=current;SyncTalk();SyncAudioOptions();
-            current.Start(id,cable,msg=>Dispatcher.InvokeAsync(()=>{if(audio==current){Stop();due=Environment.TickCount64+3500;renew=AutoConnect.IsChecked==true;Status.Text=msg;}}));
+            current.Start(id,cable,msg=>Dispatcher.InvokeAsync(()=>{if(audio==current){LogIssue("audio-disconnected");Stop();due=Environment.TickCount64+3500;renew=AutoConnect.IsChecked==true;Status.Text=msg;}}));
             Lamp.Fill=Paint("#59E6C0");Live.Text="В эфире";Mic.IsEnabled=false;Toggle.Background=Paint("#A23962");Toggle.Foreground=Brushes.White;Toggle.ContentTemplate=(DataTemplate)FindResource("Label.stop");Toggle.Content="Остановить";
             RefreshAudio();RefreshDeskKeys();if(current.Monitor)EnsureHeadphones();
-        }catch(Exception ex){Stop();Status.Text="Не удалось включить звук. "+ex.Message;}
+        }catch(Exception ex){LogIssue("audio-start");Stop();Status.Text="Не удалось включить звук. "+ex.Message;}
     }
 }
 

@@ -50,7 +50,7 @@ public partial class VoxWindow {
         SetupClipEditor();SetupBlend();
     }
     void EndSix(){
-        quitSix=true;sceneTimer.Stop();analysisRun?.Cancel();EndWheel(false);wheelWindow?.Close();
+        quitSix=true;playerClock.Stop();mouseButtons.Stop();sceneTimer.Stop();analysisRun?.Cancel();EndWheel(false);wheelWindow?.Close();
     }
     void RefreshDeskKeys(){
         if(deskKeys==null)return;
@@ -67,8 +67,11 @@ public partial class VoxWindow {
     void RunDeskKey(string command){
         if(command=="!Silence"){EndWheel(false);FinishScene(true);Silence(null,null);return;}
         if(command=="!Safe"){EndWheel(false);SafeVoice();return;}
-        if(quiet||liveRing!=null||bindingClip!=null||confirming||Options.IsVisible||TintPanel.IsVisible||Keyboard.FocusedElement is TextBox&&IsActive)return;
-        if(command is "!Voices" or "!Sounds")BeginWheel(command=="!Sounds",ex5.Keys[command]);
+        if((quiet&&!command.StartsWith("!Wheel"))||liveRing!=null||bindingClip!=null||confirming||Options.IsVisible||TintPanel.IsVisible||Keyboard.FocusedElement is TextBox&&IsActive)return;
+        if(command.StartsWith("!Wheel")){
+            var custom=Studio.Wheels.FirstOrDefault(w=>w.Key==command);
+            if(custom!=null)BeginWheel(false,ex5.Keys[command],custom);
+        }else if(command is "!Voices" or "!Sounds")BeginWheel(command=="!Sounds",ex5.Keys[command],command=="!Voices"?gameWheel:null);
         else if(command=="!Replay")ReplayClick(null,null);
         else if(command.StartsWith("!Scene")&&int.TryParse(command.Substring(6),out int n)&&n>=0&&n<3)RunScene(n);
     }
@@ -179,6 +182,7 @@ public partial class VoxWindow {
     }
     void SyncAudioOptions(){
         if(audio!=null){
+            audio.PadLevel=Studio.Pad/100f;audio.DuckLevel=Studio.Duck/100f;
             audio.Adaptive=six.Smart;audio.Ducking=six.Duck;audio.Foldback=(float)(six.Return/100);
             audio.Safe=comm.Limit;audio.Smooth=comm.Smooth;
             audio.SetMemory(ReplayOn.IsChecked==true,comm.Seconds);

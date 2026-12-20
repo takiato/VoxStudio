@@ -43,7 +43,7 @@ public partial class VoxWindow {
         if(comm.Seconds is not (15 or 30 or 60))comm.Seconds=30;
         ReplayLength.SelectedIndex=comm.Seconds==15?0:comm.Seconds==60?2:1;
         ReplayOn.Content=$"Запоминать последние {comm.Seconds} секунд голоса";
-        wasGuarded=Guarded;MonitorVoice.IsEnabled=!Guarded;
+        wasGuarded=Guarded;MonitorVoice.IsEnabled=!Guarded&&!LocalOff;
         EchoGuard.IsEnabled=!Sharing;EchoGuard.ToolTip=Sharing?"При демонстрации защита уже действует":null;
         MonitorVoice.ToolTip=Guarded?"Отключено в настройках Discord и связи":null;
         foreach(var box in new[]{EchoGuard,ShareMirror,ShareMode,SafeLevel,DuckMirror,StreamMode,TalkMode,SmoothVoices,LevelPads})

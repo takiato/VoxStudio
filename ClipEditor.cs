@@ -17,26 +17,31 @@ public partial class VoxWindow {
         readonly long length;
         readonly int rate;
         long remaining;
+        readonly long fade;
+        public long Length=>length;
+        public long Played=>length-System.Threading.Interlocked.Read(ref remaining);
         ISampleProvider reader;
         public WaveFormat WaveFormat{get;}=NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(48000,1);
         readonly bool balance;
         double energy=.02,adjust=1;
-        public CutProvider(WaveStream stream,Clip clip,bool balance=false){
+        public CutProvider(WaveStream stream,Clip clip,bool balance=false,int fadeMs=0,double from=0,bool once=false){
             this.balance=balance;
-            source=stream;loop=clip.Loop;level=clip.Level?(float)Math.Clamp(clip.Normalize,.01,4):1;
+            source=stream;loop=clip.Loop&&!once;level=clip.Level?(float)Math.Clamp(clip.Normalize,.01,4):1;
             start=Math.Clamp(clip.Start,0,99.9)/100;
             double end=Math.Clamp(clip.End/100,start+.0001,1);
             double speed=Math.Clamp(clip.Speed,50,200)/100;
             rate=(int)Math.Round(48000/speed);
             length=Math.Max(1,(long)Math.Round(stream.TotalTime.TotalSeconds*rate*(end-start)));
-            Rewind();
+            fade=Math.Min(length/2,Math.Clamp(fadeMs,0,3000)*48L);
+            Rewind(Math.Clamp(from,0,.999));
         }
-        void Rewind(){
-            long offset=(long)(source.Length*start);
+        void Rewind(double fraction=0){
+            long skip=(long)(fraction*length);
+            long offset=(long)(source.Length*start+skip*(double)source.WaveFormat.AverageBytesPerSecond/rate);
             if(offset!=0||source.Position!=0)source.Position=offset-offset%source.WaveFormat.BlockAlign;
             reader=ConvertAudio(source);
             if(rate!=48000)reader=new WdlResamplingSampleProvider(reader,rate);
-            remaining=length;
+            remaining=length-skip;
         }
         public int Read(float[] buffer,int offset,int count){
             int done=0;bool restarted=false;
@@ -58,6 +63,10 @@ public partial class VoxWindow {
                         buffer[j]=(float)Math.Clamp(x*adjust,-.83,.83);
                     }
                 }else if(level!=1)for(int j=offset+done;j<offset+done+n;j++)buffer[j]*=level;
+                if(fade>0)for(int j=0;j<n;j++){
+                    long edge=Math.Min(length-remaining+j,remaining-j-1);
+                    if(edge<fade)buffer[offset+done+j]*=(float)edge/fade;
+                }
                 remaining-=n;done+=n;
             }
             return done;

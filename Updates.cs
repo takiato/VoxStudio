@@ -105,13 +105,14 @@ public partial class VoxWindow {
                 UpdateDetail.Text="Проверено "+DateTime.Now.ToString("dd.MM.yyyy в HH:mm");return;
             }
             UpdateState.Text="Доступна версия "+latest.Number.ToString(3);
-            if(!manual)Announce(latest);
+            if(!manual&&Studio.Postpone<=DateTime.UtcNow)Announce(latest);
             if(!canInstall||!latest.Immutable){
                 InstallRelease.Content="Открыть релиз";
                 UpdateDetail.Text=!canInstall?"Скачай установщик со страницы релизов.":"GitHub не защитил релиз от изменений. Автоустановка недоступна.";
                 return;
             }
             InstallRelease.Content="Установить";
+            if(!install&&Studio.Postpone>DateTime.UtcNow){UpdateDetail.Text="Отложено до "+Studio.Postpone.ToLocalTime().ToString("dd.MM в HH:mm");return;}
             if(!install&&AutoInstall.IsChecked!=true){
                 UpdateDetail.Text="Размер загрузки — "+(latest.Size/1048576d).ToString("0.0")+" МБ.";return;
             }
@@ -132,7 +133,7 @@ public partial class VoxWindow {
             }
         }catch(Exception err){
             if(updateClosed||op.IsCancellationRequested&&UpdateAlerts.IsChecked!=true&&!manual)return;
-            UpdateState.Text="Обновление не установлено";
+            LogIssue("update-error");UpdateState.Text="Обновление не установлено";
             UpdateDetail.Text=err is InvalidDataException?"Проверка выпуска или файла не пройдена. Установка отменена.":
                 err is HttpRequestException h&&h.StatusCode==System.Net.HttpStatusCode.NotFound?"Стабильный релиз пока недоступен.":
                 err is UnauthorizedAccessException or IOException?"Проверь свободное место и доступ к папке обновлений.":
@@ -144,7 +145,15 @@ public partial class VoxWindow {
     }
     void EndUpdates(){
         updateClosed=true;releaseTimer.Stop();updateOperation?.Cancel();
-        if(!endingSession&&prepared!=null&&canInstall&&(installNow||AutoInstall.IsChecked==true))onExit=prepared;
+        if(!endingSession&&(installNow||Studio.Postpone<=DateTime.UtcNow)&&prepared!=null&&canInstall&&(installNow||AutoInstall.IsChecked==true)){
+            try{
+                SavePrefs();if(!savedOK)return;
+                string dir=Path.Combine(Path.GetDirectoryName(path),"Backups");
+                Directory.CreateDirectory(dir);
+                File.Copy(path,Path.Combine(dir,"before-"+prepared.Number.ToString(3)+".json"),true);
+                onExit=prepared;
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+        }
     }
     static void RunUpdateAfterExit(){
         if(onExit==null)return;
