@@ -46,9 +46,22 @@ public partial class VoxWindow {
         if(choices.Length==0)Add(pane,Caption("Отметь пресет сердцем, чтобы сохранить его здесь."));
         Add(l,pane);
         if(choices.Length>5){
-            var back=ActionButton("←",()=>{recipeIndex=first-5;HubPage(8);});back.IsEnabled=first>0;
-            var next=ActionButton("→",()=>{recipeIndex=first+5;HubPage(8);});next.IsEnabled=first+5<choices.Length;
-            Add(l,Row(back,Caption($"{first/5+1} / {(choices.Length+4)/5}"),next));
+            var nav=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+            Button Arrow(bool forward){
+                var b=ActionButton("",()=>{recipeIndex=first+(forward?5:-5);HubPage(8);});
+                b.Width=b.Height=36;b.Padding=new Thickness(0);
+                b.IsEnabled=forward?first+5<choices.Length:first>0;
+                b.Content=new System.Windows.Shapes.Path{
+                    Data=System.Windows.Media.Geometry.Parse(forward?"M1 1 L7 7 L1 13":"M7 1 L1 7 L7 13"),
+                    Stroke=Paint("#E2D6FF"),StrokeThickness=2,
+                    StrokeLineJoin=System.Windows.Media.PenLineJoin.Round,
+                    StrokeStartLineCap=System.Windows.Media.PenLineCap.Round,StrokeEndLineCap=System.Windows.Media.PenLineCap.Round
+                };
+                b.ToolTip=forward?"Дальше":"Назад";return b;
+            }
+            var counter=Caption($"{first/5+1} / {(choices.Length+4)/5}",15,"#E6DFFF");
+            counter.TextAlignment=TextAlignment.Center;counter.Width=80;
+            nav.Children.Add(Arrow(false));nav.Children.Add(counter);nav.Children.Add(Arrow(true));Add(l,nav,12);
         }
         Add(l,ActionButton("Предложить свой пресет",SuggestRecipe));
         Heading(r,"Карточка голоса");

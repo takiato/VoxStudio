@@ -9,11 +9,11 @@ Vox changes your voice in real time and mixes in music and sound effects. Use it
 3. Select a physical microphone in Vox. Use headphones as the Windows playback device. In your chat, game or recording app choose **CABLE Output** as the microphone.
 4. Use **Mixer** to test your sound. Choose a voice, adjust the sliders and click **Go live**.
 
-![Game Studio](v7.1.0/english.png)
+![Game Studio](v7.1.1/english.png)
 
 ## Phone remote
 
-Connect your phone and PC to the same trusted home network. Choose **Game Studio → Phone → Show QR code**. Scan the code, compare the six characters and approve on the PC. Only allow private network access if Windows prompts you. Do not use public Wi-Fi or forward a port. The connection uses unencrypted local HTTP and shares preset and sound names, playback status and commands. Audio stays on your PC. One phone may connect for up to four hours. Pairing expires in two minutes. **Disconnect** revokes access.
+Connect your phone and PC to the same trusted home network. Click the phone next to Settings and select **Show QR code**. A green dot indicates an active connection. Scan the code, compare the six characters and approve on the PC. Only allow private network access if Windows prompts you. Do not use public Wi-Fi or forward a port. The connection uses unencrypted local HTTP and shares preset and sound names, playback status and commands. Audio stays on your PC. One phone may connect for up to four hours. Pairing expires in two minutes. **Disconnect** revokes access.
 
 ## In-game controls
 

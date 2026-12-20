@@ -41,6 +41,7 @@ public partial class VoxWindow {
                 Hint.Text="Параметры запуска обновлены.";
             }catch{RunLogin.IsChecked=RunLogin.IsChecked!=true;Hint.Text="Windows не разрешила изменить автозапуск.";}
         };
+        if(verification)return;
         SourceInitialized+=(_,_)=>{
             handle=new WindowInteropHelper(this).Handle;
             source=HwndSource.FromHwnd(handle);source.AddHook(HotMessage);

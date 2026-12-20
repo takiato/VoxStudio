@@ -113,6 +113,7 @@ public partial class VoxWindow {
             case 8:CommunityEditor();break;
         }
         if(Animate.IsChecked==true)Fade(HubBody);
+        ScheduleLabels();
     }
     static TextBlock Caption(string s,int size=14,string color="#C4C2D6")=>new(){
         Text=s,FontSize=size,Foreground=Paint(color),TextWrapping=TextWrapping.Wrap,

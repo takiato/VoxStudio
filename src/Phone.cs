@@ -38,7 +38,9 @@ public partial class VoxWindow {
         if(phoneStarting||phone!=null||Sharing||Streaming)return;
         phoneStarting=true;HubInfo.Text="Подключение…";
         try{
-            var server=phone=new PhoneServer(ip,mask,PhoneCommand);
+            var assets=await RemoteArtwork();
+            if(!Hub.IsVisible||hubIndex!=6||Streaming||Sharing||quitSix)return;
+            var server=phone=new PhoneServer(ip,mask,assets,PhoneCommand);
             await System.Threading.Tasks.Task.Run(server.Start);
             if(phone!=server)return;
             if(!Hub.IsVisible||hubIndex!=6||Sharing||Streaming){DisconnectPhone();return;}
@@ -48,6 +50,7 @@ public partial class VoxWindow {
         }finally{phoneStarting=false;}
     }
     void DisconnectPhone(){
+        PhoneLight.Visibility=Visibility.Collapsed;
         var old=phone;phone=null;remoteSlots.Clear();
         if(old!=null)_=old.DisposeAsync();
         if(!quitSix&&Hub.IsVisible&&hubIndex==6)HubPage(6);
@@ -74,16 +77,22 @@ public partial class VoxWindow {
                 else if(item.Track==null)SwitchVoice(item.Voice);
             }
         }
-        var state=new{voice=active==null?Tr(VoiceName.Text):VoiceName.Text,live=live!=null,muted=live?.PhoneMute==true,
+        string activeId=null;
+        foreach(var entry in remoteSlots){
+            if(entry.Value.Voice==VoiceId){activeId=entry.Key;break;}
+        }
+        var state=new{activeId,voice=active==null?Tr(VoiceName.Text):VoiceName.Text,live=live!=null,muted=live?.PhoneMute==true,
             dry,paused=live?.Playing?.Paused==true||preview?.PlaybackState==NAudio.Wave.PlaybackState.Paused,
             track=playingClip?.Name??"",busy,english=prefs.English};
         if(command!="library")return new{state};
         remoteSlots.Clear();
         object[] Items(bool pads)=>SlotList(pads).Take(500).Select(s=>{
             string key=Guid.NewGuid().ToString("N");remoteSlots[key]=s;
-            return (object)new{id=key,name=pads||s.User!=null?s.Name:Tr(s.Name),color=s.Track?.Tint};
+            return (object)new{id=key,name=pads||s.User!=null?s.Name:Tr(s.Name),art=s.Art>=0?"v"+s.Art:s.User!=null?"p"+s.User.Icon:null,color=s.Track==null?null:"#"+CardColors(s.Track).ink[^6..]};
         }).ToArray();
-        return new{state,voices=Items(false),pads=Items(true)};
+        var voices=Items(false);var pads=Items(true);
+        var selected=remoteSlots.FirstOrDefault(e=>e.Value.Voice==VoiceId).Key;
+        return new{state=state with{activeId=selected},voices,pads};
     }
     readonly Dictionary<string,Slot> remoteSlots=new();
     void PhoneEditor(){
@@ -102,14 +111,14 @@ public partial class VoxWindow {
         bool online=phone?.Connected==true;
         Heading(r,online?"Телефон подключён":phone==null?"Подключение":"Сопряжение");
         if(phone==null||phoneStarting){
-            var choices=verification?Array.Empty<(IPAddress ip,IPAddress mask)>():Lan();int index=0;
+            var choices=verification?new[]{(ip:IPAddress.Parse("192.0.2.10"),mask:IPAddress.Parse("255.255.255.0"))}:Lan();int index=0;
             Add(r,new Border{CornerRadius=new CornerRadius(18),Background=Paint("#31264E"),Height=119,Child=new System.Windows.Shapes.Path{
                 Data=Geometry.Parse("M 10 2 H 34 Q 39 2 39 7 V 63 Q 39 68 34 68 H 10 Q 5 68 5 63 V 7 Q 5 2 10 2 M18 61 H26 M15 31 V37 M22 23 V45 M29 29 V39"),
                 Stroke=Paint("#C7AEFF"),StrokeThickness=3,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}},16);
             Add(r,Caption("Сетевой адрес компьютера"));
             if(choices.Length!=0)Add(r,SelectBox(choices.Select(x=>x.ip.ToString()).ToArray(),0,i=>index=i));
-            else Add(r,Caption(verification?"Wi-Fi   ·   192.0.2.10":"Нет подходящей сети. Подключи Wi-Fi или Ethernet."));
+            else Add(r,Caption("Нет подходящей сети. Подключи Wi-Fi или Ethernet."));
             var start=ActionButton("Показать QR-код",()=>{if(choices.Length>0)StartPhone(choices[index].ip,choices[index].mask);},"AccentButton");
             start.IsEnabled=(verification||choices.Length>0)&&!Streaming&&!Sharing&&!phoneStarting;
             Add(r,Row(start,ActionButton("Обновить",()=>HubPage(6))));
@@ -124,7 +133,7 @@ public partial class VoxWindow {
                 if(!online){
                     Add(r,Caption("Код на экране телефона"));
                     Add(r,Caption(phone.Ticket[..6],32,"#E3D3FF"));
-                    Add(r,ActionButton("Разрешить управление",()=>{phone?.Approve();HubPage(6);},"AccentButton"));
+                    Add(r,ActionButton("Разрешить управление",()=>{phone?.Approve();PhoneLight.Visibility=phone?.Connected==true?Visibility.Visible:Visibility.Collapsed;HubPage(6);},"AccentButton"));
                 }else Add(r,Caption("Управление активно. Можно закрыть игровую студию. Чтобы отозвать доступ, нажми «Отключить»."));
             }
             Add(r,ActionButton(online?"Отключить":"Отмена",DisconnectPhone,"StopButton"));

@@ -40,7 +40,7 @@ public partial class VoxWindow {
     static int TagInt(object sender)=>int.Parse(((FrameworkElement)sender).Tag.ToString());
     void InitFive(){
         prefs.Ex??=new();
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/7.1.0 (Windows desktop audio search; Wikimedia Commons)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/7.1.1 (Windows desktop audio search; Wikimedia Commons)");
         ShareMode.IsChecked=ex5.Share;
         InitSix();InitCall();InitPads();SetupMixer();
         foreach(Button card in Cards.Children)card.MouseEnter+=HoverSound;
@@ -102,6 +102,7 @@ public partial class VoxWindow {
             SelectTab(sides[i],n==i);
         }
         Deck.Visibility=Hero.Visibility;if(n==5)SetDesk(deskIndex);
+        ScheduleLabels();
         if(tutorial){screens[n].RenderTransform=Transform.Identity;return;}
         var move=new TranslateTransform();
         screens[n].RenderTransform=move;

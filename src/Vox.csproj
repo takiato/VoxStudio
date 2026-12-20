@@ -9,7 +9,7 @@
     <ApplicationIcon>Vox.ico</ApplicationIcon>
     <Product>Vox Studio</Product>
     <Description>Vox Studio — обработка голоса и саундпад для игр, звонков и записи.</Description>
-    <Version>7.1.0</Version>
+    <Version>7.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="VoxReleaseChannel" Value="stable" />
@@ -22,6 +22,7 @@
     <EmbeddedResource Include="English.json" LogicalName="English.json"/>
     <Resource Include="brand.ico"/>
     <Resource Include="Fonts/*.ttf"/>
+    <Resource Include="Fonts/Nunito-OFL.txt"/>
     <None Update="Fonts/*-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
     <PackageReference Include="NAudio" Version="2.2.1"/>
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0"/>

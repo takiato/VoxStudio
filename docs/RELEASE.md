@@ -1,34 +1,24 @@
-## Vox Studio 7.1.0 для Windows x64
+## Vox Studio 7.1.1 для Windows x64
 
-**[Скачать VoxStudio-Setup.exe](https://github.com/takiato/VoxStudio/releases/download/v7.1.0/VoxStudio-Setup.exe)** · [Инструкция](https://github.com/takiato/VoxStudio#readme) · [English](https://github.com/takiato/VoxStudio/blob/v7.1.0/docs/English.md)
+**[Скачать VoxStudio-Setup.exe](https://github.com/takiato/VoxStudio/releases/download/v7.1.1/VoxStudio-Setup.exe)** · [Инструкция](https://github.com/takiato/VoxStudio#readme) · [English](https://github.com/takiato/VoxStudio/blob/v7.1.1/docs/English.md)
 
-### Пульт в браузере телефона
+### Телефон рядом с настройками
 
-Подключите оба устройства к одной доверенной сети. На ПК откройте **Игровая студия → Телефон**, покажите QR-код, отсканируйте и сверьте код на обоих экранах. Подтвердите доступ на компьютере. Пульт позволяет менять голос, запускать и останавливать звуки и отключать речь во время передачи. Запуск передачи доступен только на ПК.
+Кнопка с телефоном слева от шестерёнки открывает подключение. Зелёная точка показывает активный сеанс. На мобильном экране теперь те же иконки голосов, логотип, шрифт и волна, что и в Vox на ПК. Поиск открывается по лупе. Пауза и остановка находятся внизу во время воспроизведения.
 
-Используется локальный HTTP без шифрования. Телефон получает названия голосов и звуков. Записи остаются на ПК. Доступ можно отозвать в любой момент.
+![Расположение кнопки телефона](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.1/home.png)
 
-<img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/phone.png" width="68%" alt="Настройка пульта"> <img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/mobile.png" width="25%" alt="Пульт на телефоне">
+Подключите оба устройства к одной доверенной домашней сети. Отсканируйте QR-код, сверьте шесть символов и разрешите доступ на компьютере. Используется локальный HTTP без шифрования. Начать передачу можно только с компьютера.
 
-### Игры и звук
+<img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.1/phone.png" width="68%" alt="Настройка пульта"> <img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.1/mobile.png" width="25%" alt="Пульт на телефоне">
 
-- Настраиваемая клавиша поиска голосов и звуков, разные действия на одной клавише для разных игровых профилей и быстрый возврат к обычному голосу.
-- Запуск отдельных звуков по удержанию, импорт файлов на главном экране и плавная остановка музыки в эфире.
-- Отдельная защита от крика и выравнивание громкости голосов до добавления саундпада.
+### Исправления интерфейса
 
-![Действия в игре](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/actions.png)
+- При переключении RU / EN обновляются подписи открытого окна и новых разделов.
+- В Community счётчик страниц находится между двумя компактными стрелками.
+- Иконка микрофона осталась только в списке устройств записи.
 
-### Vox Community
-
-Прослушивайте пресеты на тестовой записи из микшера, добавляйте их в библиотеку и предлагайте собственные настройки на проверку через GitHub.
-
-![Каталог](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/community.png)
-
-### Интерфейс
-
-Кнопка **RU / EN** меняет язык. «Игровая студия → Система» управляет громкостью и отдельными звуками интерфейса. Уведомления о новых версиях, отсрочка на сутки и «Что нового» теперь собраны в **Настройки → Обновления**.
-
-![Английский интерфейс](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/english.png)
-![Обновления](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/updates.png)
+![Навигация в Community](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.1/community.png)
+![Английский интерфейс](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.1/english.png)
 
 Для обновления существующей установки используйте **Настройки → Обновления → Проверить**. Если запускаете установщик вручную, сначала полностью выйдите из Vox через трей.

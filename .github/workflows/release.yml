@@ -40,11 +40,11 @@ jobs:
           if ((Get-ChildItem src/Fonts/*.ttf).Count -ne 15) { throw 'Missing fonts' }
           "VOX_TAG=v$version" >> $env:GITHUB_ENV
           if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
-            $previous = git show 'HEAD^:src/Vox.csproj' 2>$null
-            if ($LASTEXITCODE -eq 0 -and ([xml]($previous -join [Environment]::NewLine)).Project.PropertyGroup.Version -eq $version) {
+            $projectChange = git diff --name-only HEAD^ HEAD -- src/Vox.csproj
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot compare project files' }
+            if (!$projectChange) {
               "VOX_PREVIEWS_ONLY=true" >> $env:GITHUB_ENV
             }
-            $global:LASTEXITCODE = 0
           }
 
       - name: Publish self-contained .NET 8 app

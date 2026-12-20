@@ -90,7 +90,7 @@ public partial class VoxWindow {
         if(n==6)CheckCall(null,null);
         Hint.Text=n==3?bindIssue:"";
         if(n==0){TitleBox.Text=active?.Title??"Мой голос";MarkIcon(active?.Icon??0);}
-        Fade(pages[n]);
+        Fade(pages[n]);ScheduleLabels();
     }
     void SavePanel(object sender,RoutedEventArgs e){
         if(Streaming){ShowOptions(this,null);OpenPage(7);Hint.Text="Выключи режим стримера для редактирования личных пресетов.";return;}

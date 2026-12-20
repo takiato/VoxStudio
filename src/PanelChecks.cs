@@ -19,7 +19,8 @@ public partial class VoxWindow {
             try{
                 var shell=new VoxWindow();
                 shell.VerifyLayout();
-                await VerifyPhone();
+                await shell.VerifyLanguageClick();
+                await shell.VerifyPhone();
                 shell.SetDesk(3);
                 for(int i=0;i<500&&shell.analysisRun!=null;i++)await Task.Delay(20);
                 if(!shell.plotReady)throw new InvalidDataException("Waveform: "+shell.PlotInfo.Text);
@@ -38,7 +39,10 @@ public partial class VoxWindow {
         }
         Animate.IsChecked=false;
         Layout();
-        var offset=SettingsTop.TranslatePoint(new Point(),HelpTop);
+        var offset=SettingsTop.TranslatePoint(new Point(),PhoneTop);
+        var phoneOffset=PhoneTop.TranslatePoint(new Point(),HelpTop);
+        if(PhoneTop.ActualWidth!=40||PhoneTop.ActualHeight!=40||Math.Abs(phoneOffset.X-48)>.1||Math.Abs(phoneOffset.Y)>.1)
+            throw new InvalidDataException("Phone shortcut layout");
         if(HelpTop.ActualWidth!=40||HelpTop.ActualHeight!=40||SettingsTop.ActualWidth!=40||SettingsTop.ActualHeight!=40||
            Math.Abs(offset.X-48)>.1||Math.Abs(offset.Y)>.1)throw new InvalidDataException("Header button spacing");
         foreach(bool restart in new[]{true,false}){

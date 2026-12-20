@@ -7,7 +7,8 @@
 <FontFamily x:Key="VoxType">./Fonts/#Nunito, Segoe UI, Segoe UI Symbol</FontFamily>
 <FontWeight x:Key="DescriptionWeight">SemiBold</FontWeight>
 
-<Style x:Key="VoxDescription" TargetType="TextBlock">
+<Style TargetType="TextBlock"><EventSetter Event="Loaded" Handler="WatchLabel"/><EventSetter Event="Unloaded" Handler="ForgetLabel"/></Style>
+<Style x:Key="VoxDescription" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
  <Setter Property="FontFamily" Value="{DynamicResource VoxType}"/>
  <Setter Property="FontSize" Value="16"/>
  <Setter Property="FontWeight" Value="{DynamicResource DescriptionWeight}"/>
@@ -447,13 +448,14 @@
 <Setter Property="Foreground" Value="White"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
 <Grid><ToggleButton Focusable="False" Cursor="Hand" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}">
 <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border x:Name="well" Background="#1A1A22" BorderBrush="#373740" BorderThickness="1" CornerRadius="13">
-<DockPanel Margin="16,0"><Path Stroke="#D0C1FF" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M6 5 A4 4 0 0 1 14 5 L14 11 A4 4 0 1 1 6 11 Z M2 10 Q2 19 10 19 Q18 19 18 10 M10 19 V23 M6 23 H14" VerticalAlignment="Center"/>
+<DockPanel Margin="16,0">
 <Path Stroke="#B9B7CC" StrokeThickness="1.6" Data="M0 0 L5 5 L10 0" HorizontalAlignment="Right" VerticalAlignment="Center"/></DockPanel></Border>
 <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="well" Property="BorderBrush" Value="#9573FF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton>
-<TextBlock IsHitTestVisible="False" Margin="50,0,40,0" Text="{TemplateBinding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="picked"/>
+<Path x:Name="micGlyph" Visibility="Collapsed" HorizontalAlignment="Left" Margin="16,0,0,0" IsHitTestVisible="False" Stroke="#D0C1FF" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M6 5 A4 4 0 0 1 14 5 L14 11 A4 4 0 1 1 6 11 Z M2 10 Q2 19 10 19 Q18 19 18 10 M10 19 V23 M6 23 H14" VerticalAlignment="Center"/>
+<TextBlock IsHitTestVisible="False" Margin="15,0,38,0" Text="{TemplateBinding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="picked"/>
 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Top" AllowsTransparency="True" PopupAnimation="Fade">
 <Border Width="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" Padding="6" Background="#21212B" BorderBrush="#423E59" BorderThickness="1" CornerRadius="14"><ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border></Popup></Grid>
-<ControlTemplate.Triggers><Trigger Property="SelectedIndex" Value="-1"><Setter TargetName="picked" Property="Text" Value="Выберите микрофон"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="picked" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers>
+<ControlTemplate.Triggers><Trigger Property="Tag" Value="MicDevice"><Setter TargetName="picked" Property="Margin" Value="50,0,40,0"/><Setter TargetName="micGlyph" Property="Visibility" Value="Visible"/></Trigger><MultiTrigger><MultiTrigger.Conditions><Condition Property="SelectedIndex" Value="-1"/><Condition Property="Tag" Value="MicDevice"/></MultiTrigger.Conditions><Setter TargetName="picked" Property="Text" Value="Выберите микрофон"/></MultiTrigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="picked" Property="Opacity" Value=".65"/></Trigger></ControlTemplate.Triggers>
 </ControlTemplate></Setter.Value></Setter></Style>
 <ControlTemplate x:Key="Rail" TargetType="RepeatButton"><Grid Background="Transparent"><Border Height="5" Background="{TemplateBinding Background}" CornerRadius="3"/></Grid></ControlTemplate>
 <Style x:Key="VoxSlider" TargetType="Slider"><Setter Property="FocusVisualStyle" Value="{StaticResource KeyRing}"/><Setter Property="Height" Value="23"/><Setter Property="Cursor" Value="Hand"/><Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="IsSnapToTickEnabled" Value="True"/>
@@ -613,6 +615,12 @@
 <StackPanel Orientation="Horizontal"><Path Stroke="#C7ACFF" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,9,0" Data="M 10,1 A 9,9 0 1 1 9.99,1 M 10,6 A4,4 0 1 1 9.99,6 M 10,1 V6 M 2.2,14.5 L6.54,12 M 17.8,14.5 L13.46,12"/><TextBlock Text="Игровая студия" VerticalAlignment="Center" FontWeight="SemiBold"/></StackPanel></Button>
 <Button x:Name="LanguageKey" Style="{StaticResource SoftButton}" Click="ChangeLanguage" Height="40" Width="54" FontWeight="Bold" Padding="0" Content="RU" ToolTip="Русский / English" AutomationProperties.Name="Русский / English" Margin="0,0,8,0"/>
 <Button x:Name="HelpTop" Padding="0" Height="40" Margin="0,0,8,0" Style="{StaticResource SoftButton}" Click="GuideAgain" Width="40" ToolTip="Показать подсказки" AutomationProperties.Name="Помощь"><Canvas Width="22" Height="22" SnapsToDevicePixels="False"><Path Stroke="#CCC7DE" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M20 11 A9 9 0 1 1 2 11 A9 9 0 1 1 20 11 M8 8 C8 4.5 14 4.5 14 8 C14 10.4 11 10 11 12.5 M11 15.8V16"/></Canvas></Button>
+<Button x:Name="PhoneTop" Tag="6" Click="OpenHub" Style="{StaticResource SoftButton}" ToolTip="Пульт на телефоне" AutomationProperties.Name="Пульт на телефоне" Padding="0" Width="40" Height="40" Margin="0,0,8,0">
+ <Canvas Width="22" Height="22" SnapsToDevicePixels="False">
+  <Path Stroke="#D0C1FF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M7 1.5 H15 Q18 1.5 18 4.5 V17.5 Q18 20.5 15 20.5 H7 Q4 20.5 4 17.5 V4.5 Q4 1.5 7 1.5 Z M9.5 17.5 H12.5 M8 9 V11 M11 7 V13 M14 9 V11"/>
+  <Ellipse x:Name="PhoneLight" Visibility="Collapsed" Fill="#6AF1C3" Stroke="#211D2D" StrokeThickness="1.6" Width="10" Height="10" Canvas.Left="14" Canvas.Top="-2"/>
+ </Canvas>
+</Button>
 <Button x:Name="SettingsTop" Click="ShowOptions" Style="{StaticResource SoftButton}" ToolTip="Настройки" AutomationProperties.Name="Настройки" Padding="0" Width="40" Height="40"><Viewbox Width="22" Height="22"><Canvas Width="100" Height="100"><Path Data="F0 M41 5 H59 L63 18 L72 22 L84 17 L94 33 L84 43 V56 L94 66 L84 82 L71 77 L63 82 L59 95 H41 L37 82 L28 77 L16 82 L6 66 L16 56 V43 L6 33 L16 17 L29 22 L37 18 Z M32 50 A18 18 0 1 0 68 50 A18 18 0 1 0 32 50"><Path.Fill><LinearGradientBrush StartPoint=".18,0" EndPoint=".78,1"><GradientStop Color="#E4DBFF"/><GradientStop Offset="1" Color="#A492D5"/></LinearGradientBrush></Path.Fill></Path></Canvas></Viewbox></Button>
 <Rectangle Fill="#303039" Width="1" Height="21" Margin="20,0,10,0"/>
 <Button Style="{StaticResource Flat}" Width="40" Height="36" ToolTip="Свернуть" AutomationProperties.Name="Свернуть" Click="Minimize"><Path Data="M0 1 H13" Stroke="#C1C0CF" StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None"/></Button><Button Style="{StaticResource Flat}" Width="40" Height="36" ToolTip="Закрыть" AutomationProperties.Name="Закрыть" Click="ExitApp"><Path Data="M1 1 L13 13 M13 1 L1 13" Stroke="#C1C0CF" StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="None"/></Button>
@@ -860,7 +868,7 @@
 <Grid.RowDefinitions><RowDefinition Height="1"/><RowDefinition Height="104"/><RowDefinition/></Grid.RowDefinitions>
 <Rectangle Fill="#2A2933"/>
 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition Width="284"/></Grid.ColumnDefinitions>
-<ComboBox Style="{StaticResource VoxComboBox}" x:Name="Mic" Height="52" SelectionChanged="MicChanged" AutomationProperties.Name="Микрофон"/>
+<ComboBox Style="{StaticResource VoxComboBox}" x:Name="Mic" Tag="MicDevice" Height="52" SelectionChanged="MicChanged" AutomationProperties.Name="Микрофон"/>
 
 <Button ContentTemplate="{StaticResource Label.refresh}" Style="{StaticResource AccentButton}" x:Name="Toggle" Grid.Column="2" Click="Switch" FontSize="16" Height="52" Content="Повторить проверку"/></Grid>
 
@@ -992,7 +1000,7 @@
   <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#382959"/><GradientStop Color="#222032" Offset="1"/></LinearGradientBrush></Border.Background>
   <StackPanel>
    <DockPanel><Border DockPanel.Dock="Right" Padding="10,4" VerticalAlignment="Center" CornerRadius="10" Background="#39324F"><TextBlock FontWeight="SemiBold" FontSize="13" Text="Windows  x64" Foreground="#CEBDF8"/></Border>
-    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.1.0" FontSize="23" FontWeight="Bold"/></DockPanel>
+    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.1.1" FontSize="23" FontWeight="Bold"/></DockPanel>
    <TextBlock x:Name="UpdateState" Text="Проверка обновлений" FontSize="16" FontWeight="SemiBold" Foreground="#CAB6FF" Margin="0,9,0,4"/>
    <TextBlock Style="{StaticResource VoxDescription}" x:Name="UpdateDetail" FontSize="15" MaxHeight="46" TextTrimming="CharacterEllipsis"/>
    <UniformGrid Columns="2" Margin="0,14,0,0">
@@ -1013,9 +1021,9 @@
  <StackPanel x:Name="Changes" Visibility="Collapsed">
  <DockPanel Margin="0,0,0,16"><Button DockPanel.Dock="Right" Style="{StaticResource SoftButton}" Click="ToggleHistory" Content="Назад" Height="36"/><TextBlock Text="Что нового" FontSize="23" FontWeight="Bold"/></DockPanel>
  <Border CornerRadius="18" Background="#302747" Padding="18,14" Margin="0,0,0,12"><StackPanel>
- <TextBlock Text="7.1.0    ·    Пульт на телефоне" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Управляй голосами и саундпадом по Wi-Fi. Открой «Игровая студия → Телефон» и подтверди подключение на ПК." Margin="0,8,0,0"/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Быстрый поиск, звуки по удержанию, импорт перетаскиванием и раздельная настройка звуков интерфейса." Margin="0,8,0,0"/>
+ <TextBlock Text="7.1.1    ·    Пульт на телефоне" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Нажми на телефон рядом с настройками, отсканируй QR-код и разреши доступ. В браузере теперь такие же иконки голосов, как на ПК." Margin="0,8,0,0"/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Исправлены переключение RU / EN, навигация в Community и значок микрофона в списках." Margin="0,8,0,0"/>
  </StackPanel></Border>
  <TextBlock FontSize="16" FontWeight="SemiBold" Text="7.0.1    ·    Обновление и перезапуск"/>
  <TextBlock Style="{StaticResource VoxDescription}" Text="Проверка установленного файла, тихие ползунки и отступы кнопок." Margin="0,4,0,12"/>

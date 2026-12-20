@@ -42,8 +42,9 @@ public partial class VoxWindow {
     static readonly DependencyPropertyDescriptor textChanges=DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock));
     void SetupLanguage(){
         LanguageKey.Content=prefs.English?"EN":"RU";
-        EventManager.RegisterClassHandler(typeof(TextBlock),LoadedEvent,new RoutedEventHandler(WatchLabel),true);
-        EventManager.RegisterClassHandler(typeof(TextBlock),UnloadedEvent,new RoutedEventHandler(ForgetLabel),true);
+        ContentRendered+=(_,_)=>SyncLabels();
+        AddHandler(Button.ClickEvent,new RoutedEventHandler((_,_)=>ScheduleLabels()),true);
+        AddHandler(ComboBox.SelectionChangedEvent,new SelectionChangedEventHandler((_,_)=>ScheduleLabels()),true);
         EventManager.RegisterClassHandler(typeof(FrameworkElement),ToolTipOpeningEvent,new ToolTipEventHandler((s,e)=>{
             if(s is FrameworkElement f&&f.ToolTip is string txt&&txt.Length>0){
                 if(prefs.English)f.SetCurrentValue(ToolTipProperty,Translate(txt));
@@ -51,13 +52,30 @@ public partial class VoxWindow {
             }
         }),true);
     }
+    bool syncingLabels;
+    void ScheduleLabels(){
+        if(syncingLabels||!prefs.English||!IsLoaded)return;
+        syncingLabels=true;
+        Dispatcher.InvokeAsync(()=>{syncingLabels=false;SyncLabels();},System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+    void SyncLabels(){
+        if(!IsLoaded)return;
+        foreach(Window w in Application.Current.Windows.Cast<Window>().ToArray()){
+            if(!w.IsVisible)continue;
+            w.UpdateLayout();
+            CheckText(w,b=>{WatchLabel(b,null);Relabel(b,null);});
+        }
+    }
     void WatchLabel(object sender,RoutedEventArgs e){
         if(sender is not TextBlock b||!liveLabels.Add(b))return;
+        b.Unloaded+=ForgetLabel;
         if(prefs.English)textChanges.AddValueChanged(b,Relabel);
         Relabel(b,null);
     }
     void ForgetLabel(object sender,RoutedEventArgs e){
-        if(sender is TextBlock b&&liveLabels.Remove(b)&&prefs.English)textChanges.RemoveValueChanged(b,Relabel);
+        if(sender is not TextBlock b||!liveLabels.Remove(b))return;
+        b.Unloaded-=ForgetLabel;
+        if(prefs.English)textChanges.RemoveValueChanged(b,Relabel);
     }
     void Relabel(object sender,EventArgs e){
         var b=(TextBlock)sender;
@@ -83,6 +101,6 @@ public partial class VoxWindow {
             else textChanges.RemoveValueChanged(b,Relabel);
             Relabel(b,null);
         }
-        UpdateTray();SavePrefs();
+        SyncLabels();UpdateTray();SavePrefs();
     }
 }

@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 internal sealed class PhoneServer : IAsyncDisposable {
     readonly WebApplication app;
     readonly string page;
+    readonly Dictionary<string,byte[]> artwork;
     readonly IPAddress address,mask;
     readonly Func<PhoneServer,string,string,object> onRequest;
     string origin;
@@ -27,8 +28,8 @@ internal sealed class PhoneServer : IAsyncDisposable {
     public bool Connected=>session!=null;
     public bool Expired=>Environment.TickCount64>=Deadline;
     static string Secret()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-    public PhoneServer(IPAddress ip,IPAddress subnet,Func<PhoneServer,string,string,object> dispatch){
-        address=ip;mask=subnet;onRequest=dispatch;
+    public PhoneServer(IPAddress ip,IPAddress subnet,Dictionary<string,byte[]> assets,Func<PhoneServer,string,string,object> dispatch){
+        artwork=assets;address=ip;mask=subnet;onRequest=dispatch;
         using var reader=new StreamReader(typeof(PhoneServer).Assembly.GetManifestResourceStream("remote.html"));
         page=reader.ReadToEnd();
         var builder=WebApplication.CreateSlimBuilder(new WebApplicationOptions{Args=Array.Empty<string>(),ContentRootPath=AppContext.BaseDirectory});
@@ -61,10 +62,16 @@ internal sealed class PhoneServer : IAsyncDisposable {
     async Task Handle(HttpContext ctx){
         var r=ctx.Request;var res=ctx.Response;
         string nonce=Secret();
-        res.Headers["Content-Security-Policy"]="default-src 'none'; connect-src 'self'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        res.Headers["Content-Security-Policy"]="default-src 'none'; connect-src 'self'; img-src 'self'; font-src 'self'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
         res.Headers["X-Content-Type-Options"]="nosniff";res.Headers["Referrer-Policy"]="no-referrer";res.Headers.CacheControl="no-store";
         var ip=ctx.Connection.RemoteIpAddress;
         if(Expired||!Local(ip)||"http://"+r.Host!=origin||r.QueryString.HasValue){res.StatusCode=403;return;}
+        if(r.Method=="GET"&&r.Path.Value is string name&&artwork.TryGetValue(name,out var bytes)){
+            res.ContentType=name.EndsWith(".ttf")?"font/ttf":name.EndsWith(".txt")?"text/plain; charset=utf-8":"image/png";
+            res.Headers.CacheControl="private, max-age=14400";
+            res.ContentLength=bytes.Length;
+            await res.Body.WriteAsync(bytes,ctx.RequestAborted);return;
+        }
         if(r.Method=="GET"&&r.Path=="/"){
             res.ContentType="text/html; charset=utf-8";
             await res.WriteAsync(page.Replace("NONCE_VALUE",nonce));return;

@@ -8,15 +8,26 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 
 public partial class VoxWindow {
-    static async Task VerifyPhone(){
+    async Task VerifyPhone(){
         if(!PrivateLan(IPAddress.Parse("192.168.0.2"))||PrivateLan(IPAddress.Parse("8.8.8.8")))throw new InvalidDataException("LAN range");
-        await using var server=new PhoneServer(IPAddress.Loopback,IPAddress.Parse("255.0.0.0"),(p,ip,cmd)=>new{ok=true});
+        var assets=await RemoteArtwork();
+        if(assets.Count<63)throw new InvalidDataException("Missing mobile icons");
+        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){
+            Directory.CreateDirectory("screens/assets");
+            foreach(var pair in assets)File.WriteAllBytes("screens"+pair.Key,pair.Value);
+        }
+        await using var server=new PhoneServer(IPAddress.Loopback,IPAddress.Parse("255.0.0.0"),assets,(p,ip,cmd)=>new{ok=true});
         await Task.Run(server.Start);
         if(PhoneQr(server.Link).Width<100)throw new InvalidDataException("QR size");
         using var client=new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=new Uri(server.Link.Split('#')[0])};
         var html=await client.GetStringAsync("/");
+        foreach(string path in assets.Keys){
+            var icon=await client.GetByteArrayAsync(path);
+            if(icon.Length<100||!icon.SequenceEqual(assets[path]))throw new InvalidDataException("Remote asset "+path);
+        }
         if(!html.Contains("Vox Studio")||html.Contains(server.Ticket))throw new InvalidDataException("Remote page");
         async Task<string> Post(string key,string command,bool allowed,string origin=null){
             using var request=new HttpRequestMessage(HttpMethod.Post,"/api");
@@ -43,6 +54,34 @@ public partial class VoxWindow {
     static void CheckText(DependencyObject node,Action<TextBlock> check){
         if(node is TextBlock label){check(label);return;}
         for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)CheckText(VisualTreeHelper.GetChild(node,i),check);
+    }
+    async Task VerifyLanguageClick(){
+        Chimes.IsChecked=false;
+        Go(0,true);Show();UpdateLayout();
+        async Task Click(Button button){
+            var peer=new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
+            ((System.Windows.Automation.Provider.IInvokeProvider)peer).Invoke();
+            await Dispatcher.InvokeAsync(()=>UpdateLayout(),DispatcherPriority.ApplicationIdle);
+        }
+        bool Has(DependencyObject scope,string expected){
+            bool ok=false;CheckText(scope,b=>{if(b.IsVisible&&b.Text==expected)ok=true;});return ok;
+        }
+        await Click(LanguageKey);
+        if(!prefs.English||!Has(ShellSurface,"ACTIVE VOICE")||!Has(ShellSurface,"Effects")||!Has(ShellSurface,"Game Studio"))
+            throw new InvalidDataException("EN home labels");
+        await Click(PhoneTop);
+        if(hubIndex!=6||!Hub.IsVisible)throw new InvalidDataException("Phone shortcut");
+        await Dispatcher.InvokeAsync(()=>UpdateLayout(),DispatcherPriority.ApplicationIdle);
+        if(!Has(Hub,"Phone remote")||!Has(Hub,"Show QR code"))throw new InvalidDataException("EN new panel");
+        foreach(var child in rightPane.Children.OfType<ComboBox>()){
+            if(child.Template.FindName("micGlyph",child) is FrameworkElement image&&image.IsVisible)
+                throw new InvalidDataException("Network picker has a microphone");
+        }
+        CloseHub(this,null);
+        await Click(LanguageKey);
+        if(prefs.English||!Has(ShellSurface,"АКТИВНЫЙ ГОЛОС")||!Has(ShellSurface,"Эффекты")||!Has(ShellSurface,"Игровая студия"))
+            throw new InvalidDataException("RU home labels");
+        Hide();
     }
     void CheckLanguage(){
         var label=Caption("Настройки");
