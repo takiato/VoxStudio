@@ -11,6 +11,13 @@ public partial class VoxWindow {
     CancellationTokenSource updateOperation;
     ReleaseInfo available,prepared;
     static ReleaseInfo onExit;
+    static bool showAfterUpdate,reopen;
+    const string HandoffMutex=@"Local\VoxStudio5-UpdatePending";
+    const string SetupMutexName=@"Local\VoxStudio5-Setup";
+    static bool MutexExists(string name){
+        if(!Mutex.TryOpenExisting(name,out var mutex))return false;
+        mutex.Dispose();return true;
+    }
     bool endingSession,updateClosed,canInstall,installNow;
     string announced;
 
@@ -76,7 +83,7 @@ public partial class VoxWindow {
         if(!canInstall||!available.Immutable){OpenReleases(s,e);return;}
         if(audio!=null||testing||renew){Hint.Text="Сначала останови передачу или заверши тест микрофона.";return;}
         if(Confirm("Установить обновление?","Vox Studio "+available.Number.ToString(3),
-            "Vox закроется после загрузки. Когда установка закончится, открой приложение снова.","Установить"))CheckRelease(true,true);
+            "Vox закроется, покажет ход установки и сам откроет новую версию. Не запускай приложение повторно.","Установить"))CheckRelease(true,true);
     }
     void Announce(ReleaseInfo release){
         string version=release.Number.ToString(3);
@@ -128,7 +135,7 @@ public partial class VoxWindow {
             UpdateDetail.Text=AutoInstall.IsChecked==true?"Установка начнётся при полном выходе из Vox.":"Проверка файла пройдена. Нажми «Установить».";
             if(install){
                 if(audio!=null||testing||renew){Hint.Text="Установка отложена до окончания передачи.";return;}
-                SavePrefs();if(!savedOK)return;
+                if(!BackupBeforeUpdate(latest))return;
                 installNow=exit=true;Close();
             }
         }catch(Exception err){
@@ -143,28 +150,50 @@ public partial class VoxWindow {
             if(!updateClosed){FindRelease.IsEnabled=true;InstallRelease.IsEnabled=available!=null;}
         }
     }
-    void EndUpdates(){
-        updateClosed=true;releaseTimer.Stop();updateOperation?.Cancel();
-        if(!endingSession&&(installNow||Studio.Postpone<=DateTime.UtcNow)&&prepared!=null&&canInstall&&(installNow||AutoInstall.IsChecked==true)){
-            try{
-                SavePrefs();if(!savedOK)return;
-                string dir=Path.Combine(Path.GetDirectoryName(path),"Backups");
-                Directory.CreateDirectory(dir);
-                File.Copy(path,Path.Combine(dir,"before-"+prepared.Number.ToString(3)+".json"),true);
-                onExit=prepared;
-            }catch(IOException){}catch(UnauthorizedAccessException){}
+    bool BackupBeforeUpdate(ReleaseInfo release){
+        try{
+            SavePrefs();if(!savedOK)return false;
+            string dir=Path.Combine(Path.GetDirectoryName(path),"Backups");
+            Directory.CreateDirectory(dir);
+            File.Copy(path,Path.Combine(dir,"before-"+release.Number.ToString(3)+".json"),true);
+            return true;
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            LogIssue("update-backup");
+            Hint.Text="Не удалось сохранить резервную копию. Обновление отменено.";
+            return false;
         }
     }
+    void EndUpdates(){
+        updateClosed=true;releaseTimer.Stop();updateOperation?.Cancel();
+        if(endingSession||prepared==null||!canInstall)return;
+        if(!installNow&&(Studio.Postpone>DateTime.UtcNow||AutoInstall.IsChecked!=true||!BackupBeforeUpdate(prepared)))return;
+        onExit=prepared;
+        reopen=installNow;
+    }
+    static ProcessStartInfo InstallerInfo(string setup,string directory,bool restart){
+        var info=new ProcessStartInfo(setup){UseShellExecute=false,WorkingDirectory=ReleaseInfo.Cache};
+        info.ArgumentList.Add(restart?"/SILENT":"/VERYSILENT");
+        if(!restart)info.ArgumentList.Add("/SUPPRESSMSGBOXES");
+        foreach(string arg in new[]{"/NORESTART","/NOCLOSEAPPLICATIONS","/NORESTARTAPPLICATIONS","/SP-",
+            "/DIR="+directory,"/VOXRESTART="+(restart?"1":"0"),"/LOG="+Path.Combine(ReleaseInfo.Cache,"install.log")})
+            info.ArgumentList.Add(arg);
+        return info;
+    }
     static void RunUpdateAfterExit(){
-        if(onExit==null)return;
         try{
-            if(!ReleaseInfo.Installed)return;
+            if(!ReleaseInfo.Installed)throw new IOException("Изменился каталог установки.");
             using var file=new FileStream(onExit.FilePath,FileMode.Open,FileAccess.Read,FileShare.Read);
             onExit.Verify(file);
-            using var installer=Process.Start(new ProcessStartInfo(onExit.FilePath){
-                UseShellExecute=false,WorkingDirectory=ReleaseInfo.Cache,
-                Arguments="/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /SP-"
-            });
-        }catch{MessageBox.Show("Не удалось запустить проверенный установщик. Повтори проверку в Vox.","Vox Studio");}
+            var info=InstallerInfo(onExit.FilePath,Path.GetDirectoryName(Environment.ProcessPath),reopen);
+            using var installer=Process.Start(info)??throw new IOException("Нет процесса установки.");
+            // Keep the launch gate until Inno Setup has acquired its own mutex.
+            // The installer then waits for this process to release the executable.
+            for(int i=0;i<600;i++){
+                if(MutexExists(SetupMutexName))return;
+                if(installer.WaitForExit(50))throw new IOException("Код установки: "+installer.ExitCode);
+            }
+        }catch(Exception ex){
+            MessageBox.Show("Обновление не запустилось. Текущая версия сохранена.\n"+ex.Message,"Vox Studio");
+        }
     }
 }

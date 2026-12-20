@@ -73,6 +73,70 @@ jobs:
           $digest = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$digest  VoxStudio-Setup.exe" | Set-Content installer/SHA256SUMS.txt -Encoding ascii
 
+      - name: Verify Windows upgrade, relaunch and install on exit
+        shell: pwsh
+        timeout-minutes: 7
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'Vox upgrade test'
+          $installed = Join-Path $dir 'Vox.exe'
+          $log = Join-Path $env:RUNNER_TEMP 'upgrade.log'
+          $cache = Join-Path $env:LOCALAPPDATA 'VoxStudio\Updates'
+          $previous = Join-Path $env:RUNNER_TEMP 'previous.exe'
+          $version = $env:VOX_TAG.Substring(1)
+          $settings = Join-Path $env:LOCALAPPDATA 'VoxStudio\settings.json'
+          $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VoxStudio5_is1'
+          if ((Test-Path $registry) -or (Test-Path $settings)) { throw 'Expected a fresh Windows runner' }
+          function Install-VoxBuild($file, $mode, $expected) {
+            $info = [Diagnostics.ProcessStartInfo]::new($file)
+            $info.UseShellExecute = $false
+            foreach ($arg in @('/NORESTART','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/SP-',"/LOG=$log")) {
+              $info.ArgumentList.Add($arg)
+            }
+            if ($mode -ne 'legacy') { $info.ArgumentList.Add("/DIR=$dir") }
+            if ($mode -eq 'manual') {
+              $info.ArgumentList.Add('/SILENT')
+              $info.ArgumentList.Add('/VOXRESTART=1')
+            } else {
+              $info.ArgumentList.Add('/VERYSILENT')
+              $info.ArgumentList.Add('/SUPPRESSMSGBOXES')
+              if ($mode -eq 'background') { $info.ArgumentList.Add('/VOXRESTART=0') }
+            }
+            $setup = [Diagnostics.Process]::Start($info)
+            if (!$setup.WaitForExit(100000) -or $setup.ExitCode -ne 0) {
+              Get-Content $log -Tail 35
+              throw "Setup failed for $mode"
+            }
+            if ((Get-Item $installed).VersionInfo.FileVersion -ne "$expected.0" -or
+                (Get-ItemProperty $registry).DisplayVersion -ne $expected) { throw "Wrong version after $mode" }
+            if ($mode -eq 'baseline') { return }
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash release/Vox.exe).Hash) { throw 'Incorrect executable' }
+            if ($mode -eq 'background') {
+              Start-Sleep -Seconds 3
+              if (Get-Process Vox -ErrorAction SilentlyContinue) { throw 'Relaunched after exit' }
+            } else {
+              for ($i=0; $i -lt 120; $i++) {
+                $app = Get-Process Vox -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $installed -and $_.MainWindowHandle -ne 0 }
+                if ($app) { break }
+                Start-Sleep -Milliseconds 250
+              }
+              if (!$app) { Get-Content $log -Tail 25; throw "No visible Vox after $mode" }
+              if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Vox failed to close' }
+            }
+            Write-Host "Verified $mode $expected"
+          }
+          Invoke-WebRequest 'https://github.com/takiato/VoxStudio/releases/download/v7.0.0/VoxStudio-Setup.exe' -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne 'caa471cf767690bb6931a5efc18493c70a8f75985235ae81b23f831cd08ebed2') { throw 'Unexpected baseline' }
+          Install-VoxBuild $previous baseline '7.0.0'
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          @{InstallOnExit=$false;CloseTray=$false;Scan=$false;CheckReleases=$false;StartHidden=$true;Ex=@{Toured=$true}} |
+            ConvertTo-Json -Compress | Set-Content $settings -Encoding utf8NoBOM
+          $next = Join-Path $cache "Vox-$version-test.exe"
+          Copy-Item installer/VoxStudio-Setup.exe $next
+          Install-VoxBuild $next legacy $version
+          Install-VoxBuild $next background $version
+          Install-VoxBuild $next manual $version
+
       - name: Publish a new GitHub Release
         shell: pwsh
         env:

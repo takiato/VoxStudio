@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -42,18 +43,38 @@ public partial class VoxWindow {
         return bytes;
     }
     void HoverSound(object sender,System.Windows.Input.MouseEventArgs e)=>ClickTone(true);
-    readonly byte[][] ticks=Enumerable.Range(0,9).Select(i=>TickSound(510+i*62,.017)).ToArray();
+    // One low, softly faded note at the end of a gesture, independent of pitch.
+    static readonly byte[] sliderSample=SliderSample();
+    static byte[] SliderSample(){
+        const int frames=2880;
+        var bytes=new byte[4*frames];
+        for(int i=0;i<frames;i++){
+            double t=i/48000d;
+            double fade=Math.Sin(Math.PI*i/(frames-1));
+            short v=(short)(390*fade*fade*Math.Sin(Math.Tau*240*t));
+            bytes[4*i]=bytes[4*i+2]=(byte)v;
+            bytes[4*i+1]=bytes[4*i+3]=(byte)(v>>8);
+        }
+        return bytes;
+    }
     long nextTick;
+    Slider pendingSlider;
+    static bool SliderKey(Key key)=>key is Key.Left or Key.Right or Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End;
     void SliderTick(object sender,RoutedPropertyChangedEventArgs<double> e){
         if(e.OriginalSource is not Slider bar||bar==seekBar||restoring||changingVoice||starting||!bar.IsVisible||
-           !(bar.IsMouseCaptureWithin||bar.IsKeyboardFocusWithin&&
-           (System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Left)||System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Right)||
-            System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Up)||System.Windows.Input.Keyboard.IsKeyDown(System.Windows.Input.Key.Down))))return;
+           LocalOff||Chimes.IsChecked!=true)return;
+        if(bar.IsMouseCaptureWithin||bar.IsKeyboardFocusWithin&&
+           (Keyboard.IsKeyDown(Key.Left)||Keyboard.IsKeyDown(Key.Right)||Keyboard.IsKeyDown(Key.Up)||Keyboard.IsKeyDown(Key.Down)||
+            Keyboard.IsKeyDown(Key.PageUp)||Keyboard.IsKeyDown(Key.PageDown)||Keyboard.IsKeyDown(Key.Home)||Keyboard.IsKeyDown(Key.End)))
+            pendingSlider=bar;
+    }
+    void EndSliderGesture(){
+        var bar=pendingSlider;
+        pendingSlider=null;
         long now=Environment.TickCount64;
-        if(now<nextTick)return;
-        nextTick=now+65;
-        int n=(int)Math.Round(8*(bar.Value-bar.Minimum)/Math.Max(.001,bar.Maximum-bar.Minimum));
-        ClickTone(false,ticks[Math.Clamp(n,0,8)]);
+        if(bar?.IsVisible!=true||!IsActive||now<nextTick)return;
+        nextTick=now+220;
+        ClickTone(false,sliderSample);
     }
     void ClickTone(bool hover,byte[] tick=null){
         if(LocalOff||Chimes.IsChecked!=true||!IsVisible)return;

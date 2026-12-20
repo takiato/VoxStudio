@@ -72,7 +72,9 @@ public partial class VoxWindow {
     }
     void FirstRender(object sender,EventArgs e){
         ContentRendered-=FirstRender;
-        ShowTour();if(prefs.Ex.Toured&&StartHidden.IsChecked==true&&tray?.Visible==true)Hide();
+        ShowTour();
+        if(showAfterUpdate)Status.Text="Установлена Vox Studio "+ReleaseInfo.Current.ToString(3);
+        else if(prefs.Ex.Toured&&StartHidden.IsChecked==true&&tray?.Visible==true)Hide();
     }
     bool trayPending;
     Window CreateTray(){

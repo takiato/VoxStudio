@@ -36,6 +36,19 @@ public partial class VoxWindow {
             canvas.UpdateLayout();
         }
         Animate.IsChecked=false;
+        Layout();
+        var offset=SettingsTop.TranslatePoint(new Point(),HelpTop);
+        if(HelpTop.ActualWidth!=40||HelpTop.ActualHeight!=40||SettingsTop.ActualWidth!=40||SettingsTop.ActualHeight!=40||
+           Math.Abs(offset.X-48)>.1||Math.Abs(offset.Y)>.1)throw new InvalidDataException("Header button spacing");
+        foreach(bool restart in new[]{true,false}){
+            var args=InstallerInfo("setup.exe",@"C:\Vox Studio",restart).ArgumentList;
+            if(!args.Contains(@"/DIR=C:\Vox Studio")||!args.Contains(restart?"/SILENT":"/VERYSILENT")||
+               !args.Contains(restart?"/VOXRESTART=1":"/VOXRESTART=0"))throw new InvalidDataException("Installer options");
+        }
+        int peak=0;
+        for(int i=0;i<sliderSample.Length;i+=4)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(sliderSample,i)));
+        if(peak<100||peak>400||BitConverter.ToInt16(sliderSample,0)!=0||BitConverter.ToInt16(sliderSample,sliderSample.Length-4)!=0)
+            throw new InvalidDataException("Slider sound level or fade");
         Hub.Visibility=Visibility.Visible;
         for(int font=0;font<3;font++){
             prefs.TypefaceIndex=font;ApplyTypeface();

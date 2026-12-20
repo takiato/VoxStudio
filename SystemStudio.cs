@@ -39,7 +39,7 @@ public partial class VoxWindow {
         Add(l,ActionButton("Экспортировать архив ZIP",ExportArchive,"AccentButton"));
         Add(l,Caption("Включает настройки, сочетания, пресеты, аудиофайлы и обложки. Архив может содержать личные записи и пути к файлам. Храни его у себя."));
         Heading(r,"Обновления");
-        Add(r,Caption("7.0.0   ·   Смешанные круги, игровой профиль, цвет карточек, плейлисты и раздельная обработка звука."));
+        Add(r,Caption("7.0.1   ·   Проверка версии и перезапуск после установки.\n7.0.0   ·   Круги, профили игр и плеер."));
         Add(r,Caption("6.2.1   ·   Горячие клавиши и управление в игре.\n6.2.0   ·   Проверка новых выпусков и обновление при выходе."));
         Add(r,Row(ActionButton("История версий",()=>OpenReleases(null,null)),ActionButton("Отложить на сутки",()=>{
             Studio.Postpone=DateTime.UtcNow.AddDays(1);prepared=null;SavePrefs();

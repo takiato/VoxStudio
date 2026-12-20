@@ -21,10 +21,16 @@ public partial class VoxWindow:Window {
             if(string.Equals(key?.GetValue("VoxStudio") as string,"\""+Environment.ProcessPath+"\"",StringComparison.OrdinalIgnoreCase))key.DeleteValue("VoxStudio",false);
             return;
         }
-        using(var instance=new System.Threading.Mutex(true,@"Local\VoxStudio5",out bool first)){
+        showAfterUpdate=args.Contains("--after-update");
+        bool fromSetup=showAfterUpdate||args.Contains("--after-setup");
+        if(!fromSetup&&(MutexExists(HandoffMutex)||MutexExists(SetupMutexName)))return;
+        using var instance=new System.Threading.Mutex(false,@"Local\VoxStudio5",out bool first);
         if(!first){MessageBox.Show("Vox уже работает. Открой его через значок в трее.","Vox");return;}
+        if(!fromSetup&&(MutexExists(HandoffMutex)||MutexExists(SetupMutexName)))return;
         new Application{ShutdownMode=ShutdownMode.OnMainWindowClose}.Run(new VoxWindow());
-        }
+        if(onExit==null)return;
+        using var pending=new System.Threading.Mutex(false,HandoffMutex);
+        instance.Dispose();
         RunUpdateAfterExit();
     }
     readonly List<int> ids=new();

@@ -40,7 +40,7 @@ public partial class VoxWindow {
     static int TagInt(object sender)=>int.Parse(((FrameworkElement)sender).Tag.ToString());
     void InitFive(){
         prefs.Ex??=new();
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/7.0.0 (Windows desktop audio search; Wikimedia Commons)");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("VoxStudio/7.0.1 (Windows desktop audio search; Wikimedia Commons)");
         ShareMode.IsChecked=ex5.Share;
         InitSix();InitCall();InitPads();SetupMixer();
         foreach(Button card in Cards.Children)card.MouseEnter+=HoverSound;
@@ -52,9 +52,16 @@ public partial class VoxWindow {
         Glow.Click+=(_,_)=>PaintLook();
         PaintLook();InitHub();
         AddHandler(Slider.ValueChangedEvent,new RoutedPropertyChangedEventHandler<double>(SliderTick),true);
-        Chimes.Unchecked+=(_,_)=>{uiOutput?.Dispose();uiOutput=null;};
+        AddHandler(Mouse.LostMouseCaptureEvent,new MouseEventHandler((_,e)=>{
+            if(pendingSlider!=null&&!pendingSlider.IsMouseCaptureWithin)EndSliderGesture();
+        }),true);
+        AddHandler(Keyboard.KeyUpEvent,new KeyEventHandler((_,e)=>{
+            if(SliderKey(e.Key)&&pendingSlider?.IsKeyboardFocusWithin==true)EndSliderGesture();
+        }),true);
+        Deactivated+=(_,_)=>pendingSlider=null;
+        Chimes.Unchecked+=(_,_)=>{pendingSlider=null;uiOutput?.Dispose();uiOutput=null;};
         MuteLocal.Click+=(_,_)=>{SetSharing();SavePrefs();};
-        AddHandler(Button.ClickEvent,new RoutedEventHandler((_,_)=>ClickTone(false)),true);
+        AddHandler(Button.ClickEvent,new RoutedEventHandler((_,e)=>{if(e.OriginalSource is not System.Windows.Controls.Primitives.RepeatButton)ClickTone(false);}),true);
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(Status,(_,_)=>{
             if((!Streaming||IsVisible&&screenId==2&&testing)&&!string.IsNullOrEmpty(Status.Text)){
                 Bubble.Visibility=Visibility.Visible;Fade(Bubble);endMessage=Environment.TickCount64+3700;
