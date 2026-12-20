@@ -1,0 +1,17 @@
+bin/
+obj/
+release/
+installer/
+.vs/
+*.user
+*.pdb
+*.exe
+*.zip
+*.tmp
+*.log
+.env
+settings.json
+Sounds/
+*.pfx
+*.key
+*.pem

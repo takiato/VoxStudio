@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Vox</AssemblyName>
+    <ApplicationIcon>Vox.ico</ApplicationIcon>
+    <Product>Vox Studio</Product>
+    <Version>6.2.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="VoxReleaseChannel" Value="stable" />
+    <AssemblyMetadata Include="VoxReleaseRepo" Value="$(VoxReleaseRepo)" />
+    <AssemblyMetadata Include="VoxReleaseId" Value="$(VoxReleaseId)" />
+    <Resource Include="brand.ico"/>
+    <Resource Include="Fonts/*.ttf"/>
+    <None Update="Fonts/*-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    <PackageReference Include="NAudio" Version="2.2.1"/>
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0"/>
+    <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" GeneratePathProperty="true"/>
+  </ItemGroup>
+  <Target Name="NativeNoise" AfterTargets="Publish">
+    <ItemGroup>
+      <Noise Include="$(PkgYellowDogMan_RRNoise_NET)\runtimes\win-x64\native\*rnnoise*.dll" Condition="'$(PkgYellowDogMan_RRNoise_NET)'!=''"/>
+    </ItemGroup>
+    <Copy SourceFiles="@(Noise)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(Noise)'!=''"/>
+  </Target>
+</Project>
+
+
+
