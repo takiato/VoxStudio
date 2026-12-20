@@ -2,15 +2,31 @@ using System.Windows;
 using System.Windows.Controls;
 using System.IO;
 using System.Text.Json;
+using System.Windows.Threading;
+using System.Threading.Tasks;
 
 public partial class VoxWindow {
     static bool verification;
     static void VerifyPanels(){
         verification=true;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-        var shell=new VoxWindow();
-        shell.VerifyLayout();
-        GC.KeepAlive(app);
+        // Use the normal WPF dispatcher so asynchronous waveform analysis
+        // returns to the same UI thread as it does in Application.Run.
+        var frame=new DispatcherFrame();
+        Exception failure=null;
+        app.DispatcherUnhandledException+=(_,e)=>{failure=e.Exception;e.Handled=true;frame.Continue=false;};
+        app.Dispatcher.InvokeAsync(new Action(async ()=>{
+            try{
+                var shell=new VoxWindow();
+                shell.VerifyLayout();
+                shell.SetDesk(3);
+                for(int i=0;i<500&&shell.analysisRun!=null;i++)await Task.Delay(20);
+                if(!shell.plotReady)throw new InvalidDataException("Waveform: "+shell.PlotInfo.Text);
+            }catch(Exception ex){failure=ex;}
+            finally{frame.Continue=false;}
+        }));
+        Dispatcher.PushFrame(frame);
+        if(failure!=null)throw new InvalidOperationException("Panel checks failed",failure);
     }
     void VerifyLayout(){
         var canvas=(FrameworkElement)Content;

@@ -8,6 +8,7 @@
     <AssemblyName>Vox</AssemblyName>
     <ApplicationIcon>Vox.ico</ApplicationIcon>
     <Product>Vox Studio</Product>
+    <Description>Vox Studio — обработка голоса и саундпад для игр, звонков и записи.</Description>
     <Version>7.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
