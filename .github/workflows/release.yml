@@ -4,7 +4,7 @@ on:
   push:
     tags: ['v*.*.*']
     branches: [main]
-    paths: ['Vox.csproj']
+    paths: ['src/Vox.csproj']
 
 permissions:
   contents: read
@@ -31,24 +31,24 @@ jobs:
       - name: Validate version and public source
         shell: pwsh
         run: |
-          [xml]$project = Get-Content Vox.csproj -Raw
+          [xml]$project = Get-Content src/Vox.csproj -Raw
           $version = [string]$project.Project.PropertyGroup.Version
           if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag mismatch' }
-          if (!(Select-String -LiteralPath Setup.iss -SimpleMatch "AppVersion=$version" -Quiet)) { throw 'Setup version mismatch' }
-          if ((Get-ChildItem Fonts/*.ttf).Count -ne 15) { throw 'Missing fonts' }
+          if (!(Select-String -LiteralPath build/Setup.iss -SimpleMatch "AppVersion=$version" -Quiet)) { throw 'Setup version mismatch' }
+          if ((Get-ChildItem src/Fonts/*.ttf).Count -ne 15) { throw 'Missing fonts' }
           "VOX_TAG=v$version" >> $env:GITHUB_ENV
 
       - name: Publish self-contained .NET 8 app
         shell: pwsh
         run: |
-          dotnet publish Vox.csproj -r win-x64 -c Release --self-contained true -o release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:VoxReleaseRepo=$env:GITHUB_REPOSITORY" "-p:VoxReleaseId=$env:GITHUB_REPOSITORY_ID"
+          dotnet publish src/Vox.csproj -r win-x64 -c Release --self-contained true -o release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:VoxReleaseRepo=$env:GITHUB_REPOSITORY" "-p:VoxReleaseId=$env:GITHUB_REPOSITORY_ID"
           if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
           if (!(Test-Path release/Vox.exe)) { throw 'Missing Vox.exe' }
           if ((Get-ChildItem release/Fonts/*-OFL.txt).Count -ne 3) { throw 'Font notices missing' }
           if ((Get-Item release/Vox.exe).VersionInfo.ProductVersion.Split('+')[0] -ne $env:VOX_TAG.Substring(1)) { throw 'Version mismatch' }
 
-      - name: Verify audio isolation, radial selection and window layout
+      - name: Verify audio, pairing, language switching and window layout
         shell: pwsh
         run: |
           $p = Start-Process -FilePath (Resolve-Path release/Vox.exe) -ArgumentList '--verify-audio' -Wait -PassThru -NoNewWindow -RedirectStandardError "$env:RUNNER_TEMP/vox-checks.log"
@@ -58,6 +58,10 @@ jobs:
             throw 'Vox tests failed'
           }
 
+      - name: Render documentation on demo data
+        shell: pwsh
+        run: ./build/Previews.ps1
+
       - name: Package with Inno Setup
         shell: pwsh
         run: |
@@ -66,7 +70,7 @@ jobs:
             choco install innosetup --version=6.7.1 --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
           }
-          & $compiler Setup.iss
+          & $compiler build/Setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Setup failed' }
           $setup = Get-Item installer/VoxStudio-Setup.exe
           if ($setup.VersionInfo.ProductVersion.Trim() -ne $env:VOX_TAG.Substring(1)) { throw 'Installer version mismatch' }
@@ -137,6 +141,13 @@ jobs:
           Install-VoxBuild $next background $version
           Install-VoxBuild $next manual $version
 
+      - name: Save versioned screenshots in docs
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build/PublishPreviews.ps1
+
       - name: Publish a new GitHub Release
         shell: pwsh
         env:
@@ -152,7 +163,8 @@ jobs:
               throw 'A stable version of this app is already newer.'
             }
           }
-          gh release create $tag installer/VoxStudio-Setup.exe installer/SHA256SUMS.txt --target $env:GITHUB_SHA --title "Vox Studio $tag" --notes-file RELEASE.md --draft
+          $target = $env:VOX_RELEASE_SHA ?? $env:GITHUB_SHA
+          gh release create $tag installer/VoxStudio-Setup.exe installer/SHA256SUMS.txt --target $target --title "Vox Studio $tag" --notes-file docs/RELEASE.md --draft
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload assets' }
           gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw 'Could not publish release' }
