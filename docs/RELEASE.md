@@ -8,7 +8,7 @@
 
 Используется локальный HTTP без шифрования. Телефон получает названия голосов и звуков. Записи остаются на ПК. Доступ можно отозвать в любой момент.
 
-<img src="https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/phone.png" width="68%" alt="Настройка пульта"> <img src="https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/mobile.png" width="25%" alt="Пульт на телефоне">
+<img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/phone.png" width="68%" alt="Настройка пульта"> <img src="https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/mobile.png" width="25%" alt="Пульт на телефоне">
 
 ### Игры и звук
 
@@ -16,19 +16,19 @@
 - Запуск отдельных звуков по удержанию, импорт файлов на главном экране и плавная остановка музыки в эфире.
 - Отдельная защита от крика и выравнивание громкости голосов до добавления саундпада.
 
-![Действия в игре](https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/actions.png)
+![Действия в игре](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/actions.png)
 
 ### Vox Community
 
 Прослушивайте пресеты на тестовой записи из микшера, добавляйте их в библиотеку и предлагайте собственные настройки на проверку через GitHub.
 
-![Каталог](https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/community.png)
+![Каталог](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/community.png)
 
 ### Интерфейс
 
 Кнопка **RU / EN** меняет язык. «Игровая студия → Система» управляет громкостью и отдельными звуками интерфейса. Уведомления о новых версиях, отсрочка на сутки и «Что нового» теперь собраны в **Настройки → Обновления**.
 
-![Английский интерфейс](https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/english.png)
-![Обновления](https://raw.githubusercontent.com/takiato/VoxStudio/v7.1.0/docs/v7.1.0/updates.png)
+![Английский интерфейс](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/english.png)
+![Обновления](https://raw.githubusercontent.com/takiato/VoxStudio/main/docs/v7.1.0/updates.png)
 
 Для обновления существующей установки используйте **Настройки → Обновления → Проверить**. Если запускаете установщик вручную, сначала полностью выйдите из Vox через трей.

@@ -80,6 +80,9 @@ public partial class VoxWindow {
         Hub.Visibility=Visibility.Collapsed;
         Options.Visibility=Visibility.Visible;OpenPage(8);
         Page8.BeginAnimation(OpacityProperty,null);
+        UpdateState.Text="Установлена последняя версия";
+        UpdateDetail.Text="Канал стабильных версий GitHub.";
+        AutoInstall.IsEnabled=true;
         Layout();Screenshot("updates");ShowHistory(true);Layout();Screenshot("changes");ShowHistory(false);
         Options.Visibility=Visibility.Collapsed;
         for(int count=4;count<=8;count++){

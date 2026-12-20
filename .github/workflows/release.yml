@@ -4,7 +4,7 @@ on:
   push:
     tags: ['v*.*.*']
     branches: [main]
-    paths: ['src/Vox.csproj']
+    paths: ['src/Vox.csproj', 'build/Previews.ps1']
 
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Validate version and public source
         shell: pwsh
@@ -38,6 +39,13 @@ jobs:
           if (!(Select-String -LiteralPath build/Setup.iss -SimpleMatch "AppVersion=$version" -Quiet)) { throw 'Setup version mismatch' }
           if ((Get-ChildItem src/Fonts/*.ttf).Count -ne 15) { throw 'Missing fonts' }
           "VOX_TAG=v$version" >> $env:GITHUB_ENV
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $previous = git show 'HEAD^:src/Vox.csproj' 2>$null
+            if ($LASTEXITCODE -eq 0 -and ([xml]($previous -join [Environment]::NewLine)).Project.PropertyGroup.Version -eq $version) {
+              "VOX_PREVIEWS_ONLY=true" >> $env:GITHUB_ENV
+            }
+            $global:LASTEXITCODE = 0
+          }
 
       - name: Publish self-contained .NET 8 app
         shell: pwsh
@@ -63,6 +71,7 @@ jobs:
         run: ./build/Previews.ps1
 
       - name: Package with Inno Setup
+        if: env.VOX_PREVIEWS_ONLY != 'true'
         shell: pwsh
         run: |
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
@@ -78,6 +87,7 @@ jobs:
           "$digest  VoxStudio-Setup.exe" | Set-Content installer/SHA256SUMS.txt -Encoding ascii
 
       - name: Verify Windows upgrade, relaunch and install on exit
+        if: env.VOX_PREVIEWS_ONLY != 'true'
         shell: pwsh
         timeout-minutes: 7
         run: |
@@ -148,7 +158,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./build/PublishPreviews.ps1
 
+      - name: Refresh current release description and screenshots
+        if: env.VOX_PREVIEWS_ONLY == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $latest = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $latest -cne $env:VOX_TAG) { throw 'Not the current release' }
+          gh release edit $env:VOX_TAG --title "Vox Studio" --notes-file docs/RELEASE.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release description update failed' }
+
       - name: Publish a new GitHub Release
+        if: env.VOX_PREVIEWS_ONLY != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -164,7 +186,7 @@ jobs:
             }
           }
           $target = $env:VOX_RELEASE_SHA ?? $env:GITHUB_SHA
-          gh release create $tag installer/VoxStudio-Setup.exe installer/SHA256SUMS.txt --target $target --title "Vox Studio $tag" --notes-file docs/RELEASE.md --draft
+          gh release create $tag installer/VoxStudio-Setup.exe installer/SHA256SUMS.txt --target $target --title "Vox Studio" --notes-file docs/RELEASE.md --draft
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload assets' }
           gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw 'Could not publish release' }

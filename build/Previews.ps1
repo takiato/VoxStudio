@@ -18,7 +18,7 @@ $info = [Diagnostics.ProcessStartInfo]::new($browser)
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 foreach ($arg in @('--headless','--disable-gpu','--hide-scrollbars','--no-first-run','--disable-background-networking',
-  "--user-data-dir=$env:RUNNER_TEMP\vox-browser",'--window-size=410,835',"--screenshot=$dir\mobile.png",([Uri]::new($fixture)).AbsoluteUri)) {
+  "--user-data-dir=$env:RUNNER_TEMP\vox-browser",'--window-size=520,870',"--screenshot=$dir\mobile.png",([Uri]::new($fixture)).AbsoluteUri)) {
   $info.ArgumentList.Add($arg)
 }
 $child = [Diagnostics.Process]::Start($info)

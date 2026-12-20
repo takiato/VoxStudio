@@ -19,7 +19,7 @@ $files = foreach ($name in 'home','phone','actions','community','system','update
 }
 $tree = Submit-VoxGitObject 'trees' @{base_tree=$base;tree=$files}
 if ($tree.sha -ne $base) {
-  $commit = Submit-VoxGitObject 'commits' @{tree=$tree.sha;message="Vox Studio $env:VOX_TAG screenshots";parents=@($env:GITHUB_SHA)}
+  $commit = Submit-VoxGitObject 'commits' @{tree=$tree.sha;message="Vox Studio";parents=@($env:GITHUB_SHA)}
   Submit-VoxGitObject 'refs/heads/main' @{sha=$commit.sha;force=$false} PATCH | Out-Null
   "VOX_RELEASE_SHA=$($commit.sha)" >> $env:GITHUB_ENV
 }

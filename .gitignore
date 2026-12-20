@@ -9,6 +9,7 @@ installer/
 *.zip
 *.tmp
 *.log
+screens/
 .env
 settings.json
 Sounds/

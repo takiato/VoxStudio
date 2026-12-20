@@ -57,6 +57,7 @@ public partial class VoxWindow {
         if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")return;
         string folder=Path.Combine(Environment.CurrentDirectory,"screens");
         Directory.CreateDirectory(folder);
+        Bubble.Visibility=Visibility.Collapsed;
         ShellSurface.UpdateLayout();
         var target=new RenderTargetBitmap(1148,724,96,96,PixelFormats.Pbgra32);
         target.Render(ShellSurface);
