@@ -157,6 +157,7 @@ sealed partial class Sound : IDisposable {
         float foldback=Foldback;
         int count=play?.Mix(backing)??0;
         double threshold=mute?s.Threshold:NoiseThreshold(samples,s);
+        double boostFloor=Math.Max(.012,threshold*2);
         ActualThreshold=(float)(20*Math.Log10(Math.Max(1e-6,threshold)));
         bool duck=Ducking;float targetDuck=DuckLevel,targetPad=PadLevel;
         double peak=0;
@@ -180,7 +181,15 @@ sealed partial class Sound : IDisposable {
                     autom+=(wanted<autom ? .001:.000032)*(wanted-autom);
                 }else autom=1;
                 preamp+=.004*(s.Preamp-preamp);
-                x*=preamp*(s.Gate?open:1)*(s.Auto?autom:1);
+                // Keep leveling from lifting steady room noise when the gate
+                // mistakes it for low speech. Taper only upward gain; do not
+                // mute quiet endings or change the downward limiter.
+                double level=autom;
+                if(level>1){
+                    double clear=Math.Clamp((env-boostFloor)/boostFloor,0,1);
+                    level=1+(level-1)*clear*clear*(3-2*clear);
+                }
+                x*=preamp*(s.Gate?open:1)*level;
                 x=Channel(x,s.T);
                 double clean=x;
                 x=Voice(clean,s,mainLane,otherLane);

@@ -1,3 +1,4 @@
+using System.Linq;
 using NAudio.Wave;
 using System.Buffers.Binary;
 using System.IO;
@@ -55,6 +56,33 @@ sealed partial class Sound {
         }
         for(int i=14*480;i<phrase.TestIn.Count;i++)
             if(phrase.TestIn[i]!=phrase.TestOut[i])throw new InvalidDataException("Quiet syllable lost");
+
+        using var autoPhrase=new Sound{local=true,State=Preset(0) with{Gate=true,Auto=true}};
+        for(int n=0;n<22;n++){
+            Fill(n,n<14?.018:.002);
+            autoPhrase.ProcessLocked(input);
+        }
+        for(int i=14*480;i<phrase.TestOut.Count;i++)
+            if(Math.Abs(autoPhrase.TestOut[i])+1e-6<Math.Abs(phrase.TestOut[i]))
+                throw new InvalidDataException("Automatic gain lowered the quiet ending");
+
+        // Automatic gain can mistake a steady fan for low speech on an adaptive gate.
+        // It must not lift that background, yet a quiet trailing note must survive.
+        double Fan(bool auto){
+            using var run=new Sound{local=true,Adaptive=true,State=Preset(0) with{
+                Auto=auto,Gate=true,Filter=true,Floor=.1}};
+            var random=new Random(2121);
+            for(int n=0;n<100;n++){
+                for(int i=0;i<480;i++){
+                    var x=.006*Math.Sin(Math.Tau*175*(n*480+i)/48000)+.004*(random.NextDouble()*2-1);
+                    BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(2*i),(short)(x*32767));
+                }
+                run.ProcessLocked(input);
+            }
+            return Math.Sqrt(run.TestOut.Skip(24000).Average(x=>x*(double)x));
+        }
+        if(Fan(true)>Fan(false)*1.12)
+            throw new InvalidDataException("Automatic gain amplifies room noise");
 
         // Read the exact bytes supplied to cable and headphone players.
         var phones=new BufferedWaveProvider(new WaveFormat(48000,16,2));
