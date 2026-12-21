@@ -18,9 +18,11 @@ public partial class VoxWindow {
         app.Dispatcher.InvokeAsync(new Action(async ()=>{
             try{
                 var shell=new VoxWindow();
+                Sound.VerifyVoiceChanges(shell.presets);
                 shell.VerifyLayout();
                 await shell.VerifyLanguageClick();
                 await shell.VerifyPhone();
+                shell.VerifyShareSwitch();
                 shell.SetDesk(3);
                 for(int i=0;i<500&&shell.analysisRun!=null;i++)await Task.Delay(20);
                 if(!shell.plotReady)throw new InvalidDataException("Waveform: "+shell.PlotInfo.Text);
@@ -29,6 +31,28 @@ public partial class VoxWindow {
         }));
         Dispatcher.PushFrame(frame);
         if(failure!=null)throw new InvalidOperationException("Panel checks failed",failure);
+    }
+    void VerifyShareSwitch(){
+        // Demo window only. No player, capture device or real profile.
+        if(!verification||audio!=null)throw new InvalidDataException("Expected isolated audio test");
+        using var test=new Sound{State=Read(),Headset=headQueue,Monitor=true};
+        MonitorVoice.IsChecked=true;
+        audio=test;
+        try{
+            headQueue.AddSamples(new byte[1920],0,1920);
+            ShareMirror.IsChecked=true;CallChanged(ShareMirror,null);
+            if(!Sharing||!LocalOff||!Guarded||MonitorVoice.IsEnabled||test.Monitor||
+                test.Headset!=null||headQueue.BufferedBytes!=0||audio!=test)
+                throw new InvalidDataException("Share mode did not isolate local monitoring");
+            StoreFive();
+            if(!ex5.Share)throw new InvalidDataException("Share mode not persisted");
+            // Turn sharing off with no open mic, as when leaving a call.
+            audio=null;
+            ShareMode.IsChecked=false;CallChanged(ShareMode,null);
+            if(Sharing||ShareMirror.IsChecked==true)throw new InvalidDataException("Share switches disagree");
+            MonitorVoice.IsChecked=false;
+            StoreFive();
+        }finally{audio=null;}
     }
     void VerifyLayout(){
         var canvas=(FrameworkElement)Content;
@@ -61,8 +85,24 @@ public partial class VoxWindow {
         if(FineEffects.IsExpanded||Knob0.Value!=0||Knob4.Maximum!=180)
             throw new InvalidDataException("Default quick effects layout");
         FineEffects.IsExpanded=true;Layout();
-        if(Knob2.ActualHeight<=0||Knob3.ActualHeight<=0||Controls.DesiredSize.Height>EffectsPanel.ActualHeight)
+        if(Knob2.ActualHeight<=0||Knob3.ActualHeight<=0)
             throw new InvalidDataException("Expanded fine effects layout");
+        EffectsScroll.Height=135;Layout();
+        if(EffectsScroll.ScrollableHeight<=0)
+            throw new InvalidDataException("Fine effects cannot scroll when clipped");
+        double pitch=Knob0.Value;
+        var wheel=new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,-120){
+            RoutedEvent=UIElement.MouseWheelEvent
+        };
+        Knob0.RaiseEvent(wheel);Layout();
+        if(EffectsScroll.VerticalOffset<=0||Knob0.Value!=pitch)
+            throw new InvalidDataException("Mouse wheel should scroll effects without changing pitch");
+        EffectsScroll.ScrollToBottom();Layout();
+        var bottom=Knob3.TranslatePoint(new Point(0,Knob3.ActualHeight),EffectsScroll);
+        if(bottom.Y<=0||bottom.Y>EffectsScroll.ActualHeight+.5)
+            throw new InvalidDataException("Last effect remains clipped at the bottom");
+        EffectsScroll.ClearValue(FrameworkElement.HeightProperty);
+        EffectsScroll.ScrollToTop();
         FineEffects.IsExpanded=false;Layout();
         Home.BeginAnimation(OpacityProperty,null);Bubble.Visibility=Visibility.Collapsed;
         DrawWave();DrawWave();Layout();

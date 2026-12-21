@@ -15,9 +15,20 @@ sealed partial class Sound : IDisposable {
     VoiceLane mainLane=new(),otherLane=new(),oldMain=new(),oldOther=new();
     Settings previous,fadeFrom;
     int fadeLeft;
+    const int spliceLength=96; // 2 ms at 48 kHz
+    int spliceLeft;
+    double spliceStart,lastVoice;
     const int fadeLength=2400;
     // -1 keeps speech muted until Windows delivers the registered hotkey.
     int talkCode;
+    internal void DetachMonitor(){
+        // Wait for the last in-flight AddSamples before the UI clears the
+        // headphone queue. The cable and the playing tracks stay attached.
+        lock(sync){
+            Monitor=false;
+            Headset=null;
+        }
+    }
     public void SetTalk(bool enabled){
         System.Threading.Interlocked.Exchange(ref talkCode,enabled?-1:0);
     }
@@ -105,6 +116,7 @@ sealed partial class Sound : IDisposable {
         if(mute&&!Muted){
             voiceEnergy=.018;matchGain=guardGain=1;
             mainLane.Idle();otherLane.Idle();fadeLeft=hold=0;previous=null;
+            spliceLeft=0;lastVoice=spliceStart=0;
             onset=env=dc=tracker=baseTone=sibilance=0;speaking=false;
             Array.Clear(roomA);Array.Clear(roomB);bands.Clear();last=null;
             ResetNoise();
@@ -116,8 +128,14 @@ sealed partial class Sound : IDisposable {
         }
         previousDry=s.Dry;
         if(!mute){
-            if(previous!=null&&Smooth&&(reset||Math.Abs(previous.Pitch-s.Pitch)>1||
-               previous.T.Alternate?.Mode!=s.T.Alternate?.Mode)){
+            bool switching=previous!=null&&(reset||Math.Abs(previous.Pitch-s.Pitch)>1||
+               previous.T.Alternate?.Mode!=s.T.Alternate?.Mode);
+            // Interrupted crossfades discard one of the two lanes. Join the
+            // actual last mic value to the new signal, never the soundboard.
+            if((switching&&(!Smooth||fadeLeft>0))||(!Smooth&&fadeLeft>0)){
+                spliceStart=lastVoice;spliceLeft=spliceLength;
+            }
+            if(switching&&Smooth){
                 (mainLane,oldMain)=(oldMain,mainLane);
                 (otherLane,oldOther)=(oldOther,otherLane);
                 mainLane.Idle();otherLane.Idle();fadeFrom=previous;fadeLeft=fadeLength;
@@ -139,6 +157,7 @@ sealed partial class Sound : IDisposable {
         float foldback=Foldback;
         int count=play?.Mix(backing)??0;
         double threshold=mute?s.Threshold:NoiseThreshold(samples,s);
+        double boostFloor=Math.Max(.012,threshold*2);
         ActualThreshold=(float)(20*Math.Log10(Math.Max(1e-6,threshold)));
         bool duck=Ducking;float targetDuck=DuckLevel,targetPad=PadLevel;
         double peak=0;
@@ -162,7 +181,15 @@ sealed partial class Sound : IDisposable {
                     autom+=(wanted<autom ? .001:.000032)*(wanted-autom);
                 }else autom=1;
                 preamp+=.004*(s.Preamp-preamp);
-                x*=preamp*(s.Gate?open:1)*(s.Auto?autom:1);
+                // Keep leveling from lifting steady room noise when the gate
+                // mistakes it for low speech. Taper only upward gain; do not
+                // mute quiet endings or change the downward limiter.
+                double level=autom;
+                if(level>1){
+                    double clear=Math.Clamp((env-boostFloor)/boostFloor,0,1);
+                    level=1+(level-1)*clear*clear*(3-2*clear);
+                }
+                x*=preamp*(s.Gate?open:1)*level;
                 x=Channel(x,s.T);
                 double clean=x;
                 x=Voice(clean,s,mainLane,otherLane);
@@ -170,6 +197,11 @@ sealed partial class Sound : IDisposable {
                     double old=Voice(clean,fadeFrom,oldMain,oldOther);
                     x+=(old-x)*fadeLeft--/fadeLength;
                 }
+                if(spliceLeft>0){
+                    double t=spliceLeft--/(double)spliceLength;
+                    x+=(spliceStart-x)*t*t*(3-2*t);
+                }
+                lastVoice=x;
                 if(match){
                     voiceEnergy+=(x*x-voiceEnergy)*.00016;
                     if((i&63)==0){

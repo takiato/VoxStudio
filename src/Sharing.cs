@@ -27,7 +27,7 @@ public partial class VoxWindow {
             CancelAudition();
             uiOutput?.Dispose();uiOutput=null;
         }
-        if(audio!=null){audio.Headset=null;audio.Monitor=false;}
+        audio?.DetachMonitor();
         headset?.Dispose();headset=null;headQueue.ClearBuffer();
         if(Guarded&&SystemInput(Mic.SelectedItem as string)){
             Stop();if(testing)Mic.IsEnabled=false;Mic.SelectedIndex=-1;before=after=null;CancelAudition();UpdateComparison();
