@@ -1,0 +1,80 @@
+name: Windows check 38c053f
+on:
+  push:
+    branches: ['ci/windows-38c053f']
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository_id == '1504254091' && github.ref == 'refs/heads/ci/windows-38c053f'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 38c053f408980b23547371f01c8785c89d7d5642
+          persist-credentials: false
+      - name: Build pinned WPF source
+        run: |
+          if ((git rev-parse HEAD) -ne '38c053f408980b23547371f01c8785c89d7d5642') { throw 'Wrong source' }
+          dotnet publish src/Vox.csproj -r win-x64 -c Release --self-contained true -o release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          if ($LASTEXITCODE -ne 0 -or (Get-Item release/Vox.exe).VersionInfo.FileVersion -ne '7.2.0.0') { throw 'Build failed' }
+      - name: Run Vox verification
+        run: |
+          $p = Start-Process (Resolve-Path release/Vox.exe) -ArgumentList '--verify-audio' -PassThru -RedirectStandardError "$env:RUNNER_TEMP\verify.log"
+          if (!$p.WaitForExit(180000) -or $p.ExitCode -ne 0) {
+            Get-Content "$env:RUNNER_TEMP\verify.log","$env:TEMP\vox-ci.log" -Tail 40 -ErrorAction SilentlyContinue
+            throw 'Vox verification failed'
+          }
+      - name: Compile installer with Pack46 checks
+        id: setup
+        if: "!cancelled() && hashFiles('release/Vox.exe') != ''"
+        run: |
+          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.7.1 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          }
+          & $iscc build/Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Setup failed' }
+          $hash = (Get-FileHash build/VBCABLE_Driver_Pack46.zip -Algorithm SHA256).Hash
+          Write-Host "Verified Pack46 $hash"
+          if ($hash -ne 'bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90') { throw 'Pack46 mismatch' }
+      - name: Silent upgrade from verified 7.1.1
+        if: "!cancelled() && steps.setup.outcome == 'success'"
+        run: |
+          $cache = Join-Path $env:LOCALAPPDATA 'VoxStudio\Updates'
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Vox Studio'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\VoxStudio5_is1'
+          $service = 'HKLM:\SYSTEM\CurrentControlSet\Services\VBAudioVACMME'
+          if ((Test-Path $key) -or (Test-Path $service) -or (Test-Path $dir)) { throw 'Expected clean runner' }
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          $old = Join-Path $cache 'old.exe'
+          Invoke-WebRequest 'https://github.com/takiato/VoxStudio/releases/download/v7.1.1/VoxStudio-Setup.exe' -OutFile $old
+          if ((Get-FileHash $old).Hash -ne 'a2bafabb71cccb5bde6628e88002a69ed14a22211385abf7c2245d5925859af6') { throw 'Baseline mismatch' }
+          function Check-Install($file,$version) {
+            $log = Join-Path $cache "install-$version.log"
+            $info = [Diagnostics.ProcessStartInfo]::new($file)
+            $info.UseShellExecute = $false
+            $info.WorkingDirectory = $cache
+            foreach ($arg in @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS','/NORESTARTAPPLICATIONS','/SP-',"/DIR=$dir",'/VOXRESTART=0',"/LOG=$log")) { $info.ArgumentList.Add($arg) }
+            $p = [Diagnostics.Process]::Start($info)
+            if (!$p.WaitForExit(120000) -or $p.ExitCode -ne 0) { throw "Setup failed $version" }
+            if ((Get-ItemProperty $key).DisplayVersion -ne $version -or (Get-Item "$dir\Vox.exe").VersionInfo.FileVersion -ne "$version.0") { throw 'Wrong version' }
+            Start-Sleep -Seconds 3
+            if ((Test-Path $service) -or (Get-Process Vox -ErrorAction SilentlyContinue) -or (Select-String -Path $log -Pattern 'VB-CABLE (Probe|Install) result|Need to restart Windows\? Yes')) { throw 'Unexpected side effect' }
+            Write-Host "Verified $version"
+          }
+          Check-Install $old '7.1.1'
+          $new = Join-Path $cache 'Vox-7.2.0-test.exe'
+          Copy-Item installer/VoxStudio-Setup.exe $new
+          Check-Install $new '7.2.0'
+          if ((Get-FileHash "$dir\Vox.exe").Hash -ne (Get-FileHash release/Vox.exe).Hash) { throw 'Installed binary mismatch' }
+      - name: Verify stable channel unchanged
+        if: always()
+        run: |
+          $r = Invoke-RestMethod 'https://api.github.com/repos/takiato/VoxStudio/releases/latest'
+          if ($r.id -ne 490429201 -or !$r.immutable -or $r.tag_name -ne 'v7.1.1') { throw 'Latest changed' }
