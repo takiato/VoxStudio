@@ -1,4 +1,4 @@
-name: Windows check 38c053f
+name: Windows check 144a857
 on:
   push:
     branches: ['ci/windows-38c053f']
@@ -15,11 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: 38c053f408980b23547371f01c8785c89d7d5642
+          ref: 144a857b5f311ed5b192c5416d4f82690f963042
           persist-credentials: false
       - name: Build pinned WPF source
         run: |
-          if ((git rev-parse HEAD) -ne '38c053f408980b23547371f01c8785c89d7d5642') { throw 'Wrong source' }
+          if ((git rev-parse HEAD) -ne '144a857b5f311ed5b192c5416d4f82690f963042') { throw 'Wrong source' }
           dotnet publish src/Vox.csproj -r win-x64 -c Release --self-contained true -o release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           if ($LASTEXITCODE -ne 0 -or (Get-Item release/Vox.exe).VersionInfo.FileVersion -ne '7.2.0.0') { throw 'Build failed' }
       - name: Run Vox verification
@@ -29,6 +29,13 @@ jobs:
             Get-Content "$env:RUNNER_TEMP\verify.log","$env:TEMP\vox-ci.log" -Tail 40 -ErrorAction SilentlyContinue
             throw 'Vox verification failed'
           }
+      - name: Probe native Windows PowerShell without installing drivers
+        if: "!cancelled()"
+        run: |
+          $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $ps -NoProfile -NonInteractive -File build/Cable.ps1 Probe
+          if ($LASTEXITCODE -ne 10) { throw "Expected absent cable, got $LASTEXITCODE" }
+          exit 0
       - name: Compile installer with Pack46 checks
         id: setup
         if: "!cancelled() && hashFiles('release/Vox.exe') != ''"
