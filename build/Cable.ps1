@@ -8,14 +8,23 @@ function Assert-Publisher($Path, $Name) {
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if ($signature.Status -ne 'Valid' -or
         $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -cne $Name) {
-        throw "Untrusted signature or unexpected publisher: $Path"
+        throw "Untrusted signature or unexpected publisher: $Path ($($signature.Status), $($signature.SignerCertificate.Subject))"
     }
+    [Console]::WriteLine("Authenticode valid: $Name")
 }
 
 function Expand-Verified($Archive, $Destination) {
-    if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $pin) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $inputFile = [IO.File]::OpenRead($Archive)
+        try {
+            $actual = [BitConverter]::ToString($sha.ComputeHash($inputFile)).Replace('-', '')
+        } finally { $inputFile.Dispose() }
+    } finally { $sha.Dispose() }
+    if ($actual -ne $pin) {
         throw 'Unexpected VB-CABLE package. Review before changing the pin.'
     }
+    [Console]::WriteLine("Pack46 SHA256 verified $actual")
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $Destination)
     Assert-Publisher (Join-Path $Destination 'VBCABLE_Setup_x64.exe') $publisher
@@ -36,6 +45,10 @@ function Get-BaseCable {
 }
 
 try {
+    [Console]::WriteLine("Cable $Mode PS $($PSVersionTable.PSVersion) $env:PROCESSOR_ARCHITECTURE $PSHOME")
+    # Use inbox modules in this child only, even if ISCC inherited a pwsh module path.
+    $env:PSModulePath = "$PSHOME\Modules"
+    $null = Get-Command Get-AuthenticodeSignature -CommandType Cmdlet -ErrorAction Stop
     $archive = Join-Path $PSScriptRoot $package
     if ($Mode -eq 'Build') {
         $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
@@ -52,6 +65,10 @@ try {
     }
 
     if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { exit 20 }
+    if (![Environment]::Is64BitProcess) { throw 'Native PowerShell required' }
+    Import-Module "$PSHOME\Modules\PnpDevice\PnpDevice.psd1" -ErrorAction Stop
+    $null = Get-Command Get-PnpDevice -ErrorAction Stop
+    [Console]::WriteLine('Get-AuthenticodeSignature and Get-PnpDevice available')
     $service = 'HKLM:\SYSTEM\CurrentControlSet\Services\VBAudioVACMME'
     if ((Test-Path -LiteralPath $service) -or @(Get-BaseCable).Count) { exit 20 }
     if ($Mode -eq 'Probe') { exit 10 }
