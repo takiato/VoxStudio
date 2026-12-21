@@ -242,6 +242,8 @@ public partial class VoxWindow {
         Resources["SelectedEdge"]=new SolidColorBrush(Tint(91,.52));
         Resources["SoftFace"]=new SolidColorBrush(Tint(25,.19));
         Resources["SoftEdge"]=new SolidColorBrush(Tint(64,.32));
+        Resources["ScrollInk"]=new SolidColorBrush(Tint(155,.45));
+        Resources["ScrollHover"]=new SolidColorBrush(Tint(215,.38));
         Resources["SoftInk"]=new SolidColorBrush(Tint(240,.19));
         Opacity=Alpha.Value/100;
     }

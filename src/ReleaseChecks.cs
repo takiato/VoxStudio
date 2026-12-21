@@ -66,6 +66,27 @@ public partial class VoxWindow {
         bool Has(DependencyObject scope,string expected){
             bool ok=false;CheckText(scope,b=>{if(b.IsVisible&&b.Text==expected)ok=true;});return ok;
         }
+        void CheckRows(string code){
+            static void Gap(FrameworkElement left,FrameworkElement right,int expected){
+                var pos=right.TranslatePoint(new Point(0,right.ActualHeight/2),left);
+                if(!left.IsVisible||!right.IsVisible||Math.Abs(pos.X-left.ActualWidth-expected)>1||Math.Abs(pos.Y-left.ActualHeight/2)>1.5)
+                    throw new InvalidDataException($"Toolbar {left.Name}/{right.Name} gap {pos.X-left.ActualWidth}, y {pos.Y-left.ActualHeight/2}");
+            }
+            int scale=Studio.Scale,theme=ex5.Theme;
+            ApplyScale(75);ex5.Theme=code=="en"?2:0;PaintLook();
+            FineEffects.IsExpanded=true;UpdateLayout();EffectsScroll.ScrollToBottom();UpdateLayout();
+            Gap(Mic,ListenSelf,12);Gap(ListenSelf,Toggle,12);Gap(DownRow,SaveVoiceTop,12);
+            if(((TextBlock)FineEffects.Header).Foreground!=Resources["SoftInk"])throw new InvalidDataException("Header contrast");
+            if(EffectsScroll.Template.FindName("PART_VerticalScrollBar",EffectsScroll) is not System.Windows.Controls.Primitives.ScrollBar bar||
+                bar.Template.FindName("PART_Track",bar) is not System.Windows.Controls.Primitives.Track track||track.Thumb==null||bar.Width!=14)
+                throw new InvalidDataException("Effects scroll style");
+            Screenshot("ui-voices-"+code);
+            FineEffects.IsExpanded=false;EffectsScroll.ScrollToTop();Go(1,true);UpdateLayout();
+            Gap(PadFind,FolderFilter,6);Gap(FolderFilter,(Button)Filters.Children[0],6);
+            Screenshot("ui-pads-"+code);
+            Go(0,true);ApplyScale(scale);ex5.Theme=theme;PaintLook();UpdateLayout();
+        }
+        CheckRows("ru");
         var position=ListenSelf.TranslatePoint(new Point(),Mic);
         if(!ListenSelf.IsVisible||Mic.ActualWidth<=0||position.X<Mic.ActualWidth||Math.Abs(position.Y)>.1)
             throw new InvalidDataException("Listen button is not beside the microphone");
@@ -80,7 +101,10 @@ public partial class VoxWindow {
             throw new InvalidDataException("EN home preview label");
         if(!prefs.English||!Has(ShellSurface,"ACTIVE VOICE")||!Has(ShellSurface,"Effects")||!Has(ShellSurface,"Game Studio"))
             throw new InvalidDataException("EN home labels");
+        CheckRows("en");
         await Click(PhoneTop);
+        if(HubTabs.IsVisible||HubTabs.Children[6].Visibility!=Visibility.Collapsed)
+            throw new InvalidDataException("Duplicate phone navigation");
         if(hubIndex!=6||!Hub.IsVisible)throw new InvalidDataException("Phone shortcut");
         await Dispatcher.InvokeAsync(()=>UpdateLayout(),DispatcherPriority.ApplicationIdle);
         if(!Has(Hub,"Phone remote")||!Has(Hub,"Show QR code"))throw new InvalidDataException("EN new panel");
@@ -88,7 +112,8 @@ public partial class VoxWindow {
             if(child.Template.FindName("micGlyph",child) is FrameworkElement image&&image.IsVisible)
                 throw new InvalidDataException("Network picker has a microphone");
         }
-        CloseHub(this,null);
+        await Click(HubDone);
+        if(Hub.IsVisible||!Home.IsEnabled||!Hero.IsVisible)throw new InvalidDataException("Phone return");
         await Click(LanguageKey);
         if(prefs.English||!Has(ShellSurface,"АКТИВНЫЙ ГОЛОС")||!Has(ShellSurface,"Эффекты")||!Has(ShellSurface,"Игровая студия"))
             throw new InvalidDataException("RU home labels");

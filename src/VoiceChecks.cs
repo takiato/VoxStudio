@@ -20,6 +20,18 @@ sealed partial class Sound {
                     (short)(32767*amplitude*Math.Sin(Math.Tau*173*(480*block+i)/48000)));
         }
 
+        var sink=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromMilliseconds(80),DiscardOnBufferOverflow=true};
+        using(var preview=new Sound{local=true,State=Preset(0),PreviewSink=sink}){
+            for(int n=0;n<40;n++){
+                if(n==20)preview.State=Preset(3);
+                Fill(n,.22);preview.ProcessLocked(input);
+                if(sink.BufferedBytes!=1920||preview.queue.BufferedBytes!=0||preview.TestIn.Count+preview.TestOut.Count!=0)
+                    throw new InvalidDataException("Preview must stream one frame locally without recording");
+                var pcm=new byte[1920];sink.Read(pcm,0,pcm.Length);
+                if(!pcm.Any(v=>v!=0))throw new InvalidDataException("Silent preview");
+            }
+        }
+        Array.Clear(bytes);
         foreach(int mode in new[]{7,11,34}){
             using var silent=new Sound{local=true,State=Preset(mode)};
             for(int n=0;n<100;n++)silent.ProcessLocked(input);

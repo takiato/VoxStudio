@@ -49,7 +49,7 @@ sealed partial class Sound {
         last=s.T;
         var a=block;
         float inLevel=0;for(int i=0;i<a.Length;i++){a[i]=BitConverter.ToInt16(e.Buffer,i*2);inLevel=Math.Max(inLevel,Math.Abs(a[i]));}InPeak=inLevel/32768f;
-        if(local)foreach(float x in a)TestIn.Add(x/32768f);
+        if(local&&PreviewSink==null)foreach(float x in a)TestIn.Add(x/32768f);
         if(s.T.Neural&&!NoModel){
             try{
                 if(model==IntPtr.Zero)model=Create(IntPtr.Zero);

@@ -131,9 +131,9 @@ public partial class VoxWindow {
         levels.Sort();return levels[(int)((levels.Count-1)*fraction)];
     }
     async void Measure(bool calibrate){
-        if(testing||audio!=null||Mic.SelectedIndex<0){Status.Text="Останови передачу и выбери микрофон.";return;}
+        if(testing||quickRun!=null||audio!=null||Mic.SelectedIndex<0){Status.Text="Останови передачу и выбери микрофон.";return;}
         if(Guarded&&SystemInput(Mic.SelectedItem as string)){Status.Text="Для теста выбери физический микрофон.";return;}
-        testing=true;UpdateComparison();Mic.IsEnabled=false;Toggle.IsEnabled=false;
+        EndQuickSound();testing=true;UpdateComparison();Mic.IsEnabled=false;Toggle.IsEnabled=false;
         try{
             Silence(null,null);
             probe=new Sound{State=Read() with {Dry=false}};

@@ -32,6 +32,7 @@ public partial class VoxWindow {
     void RefreshAudio(){
         if(changingVoice||restoring)return;
         Quality.Text=(NoiseAI.IsChecked==true||Gate.IsChecked==true||LowCut.IsChecked==true||Agc.IsChecked==true)?"Очистка":"48 кГц";
+        if(quickSound?.PreviewSink!=null)quickSound.State=Read() with {Dry=false};
         if(probe!=null)probe.State=Read() with {Dry=false};
         if(audio!=null){
             audio.State=Read();

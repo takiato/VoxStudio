@@ -4,6 +4,8 @@ using System.Buffers.Binary;
 record Settings(double Pitch,double Robot,double Echo,double Drive,double Gain, double Threshold, double Floor, double Preamp, double Hertz, int Delay, double Bass, double Air, bool Filter, bool Gate, bool Auto, bool Soft, bool Dry, Tone T);
 
 sealed partial class Sound : IDisposable {
+    // Separate bounded PCM sink for headphone-only preview. Never create a cable output here.
+    internal BufferedWaveProvider PreviewSink {get;init;}
     readonly WaveInEvent input = new();
     IWavePlayer output;
     NAudio.CoreAudioApi.MMDevice endpoint;
@@ -64,6 +66,7 @@ sealed partial class Sound : IDisposable {
     public int TargetMs=>(Economy?75:Mode switch{2=>24,3=>60,_=>36})+Cushion;
     volatile bool closing;
     public void Start(int mic,int cable,Action<string> failed){
+        if(PreviewSink!=null&&cable>=0)throw new InvalidOperationException("Local preview only");
         input.DeviceNumber=mic;
         input.WaveFormat=new WaveFormat(48000,16,1);
         input.BufferMilliseconds=FrameMs;
@@ -237,7 +240,7 @@ sealed partial class Sound : IDisposable {
             BinaryPrimitives.WriteInt16LittleEndian(phones.AsSpan(i*2),listen);
             BinaryPrimitives.WriteInt16LittleEndian(phones.AsSpan(i*2+2),listen);}
             peak=Math.Max(peak,Math.Abs(x));
-            if(local){TestOut.Add((float)x);continue;}
+            if(local&&PreviewSink==null){TestOut.Add((float)x);continue;}
             short sample=(short)(x*32767);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(i*2),sample);
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(i*2+2),sample);
@@ -246,7 +249,8 @@ sealed partial class Sound : IDisposable {
         if(play!=null){
             if(count==0&&play.Done&&!play.Paused)System.Threading.Interlocked.CompareExchange(ref Playing,null,play);
         }
-        if(!local){
+        if(local)PreviewSink?.AddSamples(data,0,data.Length);
+        else{
             if(queue.BufferedBytes+data.Length>queue.BufferLength)Overruns++;
             queue.AddSamples(data,0,data.Length);
             if(sendPhones&&sink==Headset)sink.AddSamples(phones,0,phones.Length);
