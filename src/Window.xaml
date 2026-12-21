@@ -1,6 +1,45 @@
 <Window x:Class="VoxWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Vox Studio" Icon="brand.ico" Width="1148" Height="724" ResizeMode="CanMinimize" WindowStyle="None" WindowStartupLocation="CenterScreen" Background="#101014" Foreground="#F7F6FE" FontFamily="{DynamicResource VoxType}" FontSize="15" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Auto" TextOptions.TextHintingMode="Fixed">
 <WindowChrome.WindowChrome><WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="12" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
 <Window.Resources>
+<Style x:Key="ScrollPage" TargetType="RepeatButton">
+ <Setter Property="Focusable" Value="False"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+  <Border Background="Transparent"/>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style TargetType="ScrollBar">
+ <Setter Property="Focusable" Value="False"/>
+ <Setter Property="Width" Value="14"/>
+ <Setter Property="Template"><Setter.Value>
+  <ControlTemplate TargetType="ScrollBar">
+   <Border Background="{DynamicResource SoftFace}" CornerRadius="7">
+    <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
+     <Track.DecreaseRepeatButton><RepeatButton x:Name="Back" Style="{StaticResource ScrollPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+     <Track.Thumb><Thumb Focusable="False">
+      <Thumb.Template><ControlTemplate TargetType="Thumb">
+       <Border Background="Transparent"><Border x:Name="Grip" Margin="3" CornerRadius="4" Background="{DynamicResource ScrollInk}"/></Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource ScrollHover}"/></Trigger>
+        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource SoftInk}"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></Thumb.Template>
+     </Thumb></Track.Thumb>
+     <Track.IncreaseRepeatButton><RepeatButton x:Name="Forward" Style="{StaticResource ScrollPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+    </Track>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="Orientation" Value="Horizontal">
+     <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+     <Setter TargetName="Back" Property="Command" Value="ScrollBar.PageLeftCommand"/>
+     <Setter TargetName="Forward" Property="Command" Value="ScrollBar.PageRightCommand"/>
+    </Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate>
+ </Setter.Value></Setter>
+ <Style.Triggers><Trigger Property="Orientation" Value="Horizontal">
+  <Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="14"/>
+ </Trigger></Style.Triggers>
+</Style>
 <FontFamily x:Key="Face0">./Fonts/#Nunito, Segoe UI, Segoe UI Symbol</FontFamily>
 <FontFamily x:Key="Face1">./Fonts/#Inter, Segoe UI, Segoe UI Symbol</FontFamily>
 <FontFamily x:Key="Face2">./Fonts/#Rubik, Segoe UI, Segoe UI Symbol</FontFamily>
@@ -644,9 +683,9 @@
 <Button x:Name="FactoryTab" Style="{StaticResource TabButton}" Content="Голоса" Click="FactoryClick" ContentTemplate="{StaticResource Label.grid}"  Selector.IsSelected="True"/>
 <Button x:Name="MineTab" Margin="7,0,0,0" Style="{StaticResource TabButton}" Content="Мои голоса" Click="MineClick" ContentTemplate="{StaticResource Label.bookmark}" />
 </StackPanel></Border>
-<StackPanel Orientation="Horizontal" x:Name="Browse" Margin="8,0,0,7">
+<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="6,0,0,7"><StackPanel Orientation="Horizontal" x:Name="Browse" Margin="0,0,9,0">
 <Button Width="30" Height="30" Margin="3,0" Style="{StaticResource VoxButton}" Click="Earlier" x:Name="UpRow" ToolTip="Предыдущий ряд" Padding="0"><Canvas Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" SnapsToDevicePixels="False"><Path Data="M3 10.5 L8 5.5 L13 10.5" Stroke="#D5C7FF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Button><StackPanel x:Name="VoiceDots" Orientation="Horizontal" VerticalAlignment="Center"><Border Width="15" Height="6" CornerRadius="3" Background="#BC9FFF" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/><Border Width="6" Height="6" CornerRadius="3" Background="#4A435F" Margin="3,0"/></StackPanel>
-<Button Width="30" Height="30" Margin="3,0" Style="{StaticResource VoxButton}" Click="LaterRow" x:Name="DownRow" Padding="0" ToolTip="Следующий ряд или прокрути колесо"><Canvas Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" SnapsToDevicePixels="False"><Path Data="M3 5.5 L8 10.5 L13 5.5" Stroke="#D5C7FF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Button></StackPanel><Button ContentTemplate="{StaticResource Label.plus}" Content="Сохранить" HorizontalAlignment="Right" Style="{StaticResource SoftButton}" Padding="13,0" Height="35" Margin="0,-3,0,4" FontSize="14" x:Name="SaveVoiceTop" Click="SavePanel"/></DockPanel><Grid>
+<Button Width="30" Height="30" Margin="3,0" Style="{StaticResource VoxButton}" Click="LaterRow" x:Name="DownRow" Padding="0" ToolTip="Следующий ряд или прокрути колесо"><Canvas Width="16" Height="16" VerticalAlignment="Center" HorizontalAlignment="Center" SnapsToDevicePixels="False"><Path Data="M3 5.5 L8 10.5 L13 5.5" Stroke="#D5C7FF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Button></StackPanel><Button ContentTemplate="{StaticResource Label.plus}" Content="Сохранить" HorizontalAlignment="Right" Style="{StaticResource SoftButton}" Padding="9,0" Height="34" Margin="0" FontSize="14" x:Name="SaveVoiceTop" Click="SavePanel"/></StackPanel></DockPanel><Grid>
 <Canvas x:Name="Gallery" ClipToBounds="True" PreviewMouseWheel="ScrollVoices" Background="Transparent" Margin="-5,0"><UniformGrid x:Name="Cards" Width="564" VerticalAlignment="Top" Height="1255.5" Columns="4" Rows="9"><UniformGrid.RenderTransform><TranslateTransform x:Name="Roll"/></UniformGrid.RenderTransform><Button Style="{StaticResource VoxButton}" Tag="0" Click="Choose" Padding="0" Margin="6" HorizontalContentAlignment="Stretch" BorderThickness="1" BorderBrush="#AF8AFF"><Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint=".65,1"><GradientStop Color="#45326F"/><GradientStop Color="#2C2247" Offset="1"/></LinearGradientBrush></Button.Background><Grid>
 <StackPanel><Grid Margin="0,0,0,6"><Ellipse Width="112" Height="83"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#A676FF"/><GradientStop Offset="1" Color="#00191921"/></RadialGradientBrush></Ellipse.Fill></Ellipse><ContentPresenter ContentTemplate="{StaticResource WheelVoice0}"/></Grid><TextBlock Text="Оригинал" FontSize="14.5" TextAlignment="Center" FontWeight="SemiBold"/></StackPanel>
 <Border x:Name="Mark0" Visibility="Visible" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,-3,10,0" Background="#AE8CFF" Width="19" Height="19" CornerRadius="10"><Path Data="M0 4 L3 7 L9 0" Stroke="#231734" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></Grid></Button>
@@ -737,13 +776,13 @@
 <StackPanel Height="54"><DockPanel><TextBlock Text="Громкость" FontSize="15" Foreground="#E0DEEB"/><TextBlock Text="100 %" x:Name="Value4" HorizontalAlignment="Right" FontSize="15" Foreground="#C4ADFF" FontWeight="SemiBold"/></DockPanel>
 <Slider Style="{StaticResource VoxSlider}" x:Name="Knob4" AutomationProperties.Name="Громкость" Minimum="0" Maximum="180" Value="100"/></StackPanel>
 <Expander x:Name="FineEffects" IsExpanded="False" VerticalAlignment="Top">
-<Expander.Header><TextBlock Text="Тонкая настройка" FontWeight="SemiBold" /></Expander.Header>
+<Expander.Header><TextBlock Text="Тонкая настройка" Foreground="{DynamicResource SoftInk}" FontWeight="SemiBold" /></Expander.Header>
 <Expander.Template><ControlTemplate TargetType="Expander">
 <StackPanel>
-<ToggleButton x:Name="HeaderToggle" MinHeight="32" Padding="6,3" HorizontalContentAlignment="Stretch"
+<ToggleButton x:Name="HeaderToggle" Foreground="{DynamicResource SoftInk}" MinHeight="32" Padding="6,3" HorizontalContentAlignment="Stretch"
  FocusVisualStyle="{StaticResource KeyRing}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
  <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-  <Border x:Name="Well" Background="#211B2C" BorderBrush="#484055" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+  <Border x:Name="Well" Background="{DynamicResource SoftFace}" BorderBrush="{DynamicResource SoftEdge}" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
    <DockPanel LastChildFill="True">
     <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M0 0 L4 4 L8 0" Stroke="#D5C7FF" StrokeThickness="1.5" VerticalAlignment="Center" Margin="4,0,2,0"/>
     <ContentPresenter VerticalAlignment="Center"/>
@@ -778,8 +817,8 @@
 <TextBlock IsHitTestVisible="False" Text="Поиск звуков" Margin="3,0" Foreground="#9894AD" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock">
 <Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
 </Style></TextBlock.Style></TextBlock>
-</Grid></DockPanel></Border><Button Style="{StaticResource SoftButton}" Content="Найти" Click="SearchPads" Margin="8,0,12,0" Width="92"/>
-<ComboBox x:Name="FolderFilter" Margin="0,0,8,0" Style="{StaticResource QuickCombo}" Width="147" Height="42" ToolTip="Папки и история" SelectionChanged="FolderChanged"/><StackPanel x:Name="Filters" Orientation="Horizontal"><Button Height="35" Margin="3,0" Selector.IsSelected="True" Style="{StaticResource TabButton}" Content="Все" Click="FilterPad" Tag="0" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Избранное" Click="FilterPad" Tag="1" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Музыка" Click="FilterPad" Tag="2" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Эффекты" Click="FilterPad" Tag="3" Padding="12,5"/></StackPanel>
+</Grid></DockPanel></Border><Button Style="{StaticResource SoftButton}" Content="Найти" Click="SearchPads" x:Name="PadFind" Margin="8,0,6,0" Width="92"/>
+<ComboBox x:Name="FolderFilter" Margin="0,0,6,0" Style="{StaticResource QuickCombo}" Width="147" Height="42" ToolTip="Папки и история" SelectionChanged="FolderChanged"/><StackPanel x:Name="Filters" Orientation="Horizontal"><Button Height="35" Margin="0,0,2,0" Selector.IsSelected="True" Style="{StaticResource TabButton}" Content="Все" Click="FilterPad" Tag="0" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Избранное" Click="FilterPad" Tag="1" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Музыка" Click="FilterPad" Tag="2" Padding="12,5"/><Button Height="35" Margin="2,0" Style="{StaticResource TabButton}" Content="Эффекты" Click="FilterPad" Tag="3" Padding="12,5"/></StackPanel>
 <TextBlock x:Name="WebNote" Visibility="Collapsed" VerticalAlignment="Center" Foreground="#AAA9BE" Text="Wikimedia Commons     MP3 · WAV · OGG"/></StackPanel>
 <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="658"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
 <DockPanel>
@@ -834,7 +873,7 @@
 <Grid Grid.Row="1"><StackPanel x:Name="EqPane"><Border Background="#11131F" Height="200" CornerRadius="14"><Canvas Width="568" Height="200" x:Name="EqPlot" Background="Transparent" MouseLeftButtonDown="SetEq" MouseMove="DragEq" MouseLeftButtonUp="ReleaseEq">
 <Path Data="M0 25 H568 M0 62 H568 M0 100 H568 M0 138 H568 M0 175 H568" Stroke="#30303D"/>
 </Canvas></Border>
-<DockPanel Margin="0,6,0,4"><TextBlock FontSize="13" Foreground="#B9B4CA" Text="Перетащи точку, чтобы настроить усиление"/><TextBlock x:Name="BandInfo" Text="±12 dB" Foreground="#C3AAFF" HorizontalAlignment="Right"/></DockPanel>
+<DockPanel Margin="0,6,0,4"><TextBlock FontSize="13" Foreground="#B9B4CA" Text="Двойной клик — ввести дБ · ПКМ — меню · Ctrl+Z"/><TextBlock x:Name="BandInfo" Text="±12 dB" Foreground="#C3AAFF" HorizontalAlignment="Right"/></DockPanel>
 <DockPanel Margin="0,6"><TextBlock VerticalAlignment="Center" Text="Компрессор" Width="165"/><TextBlock DockPanel.Dock="Right" Width="43" TextAlignment="Right" Text="{Binding Value,ElementName=Comp,StringFormat=F0}"/><Slider Style="{StaticResource VoxSlider}" x:Name="Comp" Maximum="100" Value="0"/></DockPanel><DockPanel Margin="0,6"><TextBlock VerticalAlignment="Center" Text="Деэссер" Width="165"/><TextBlock DockPanel.Dock="Right" Width="43" TextAlignment="Right" Text="{Binding Value,ElementName=DeEss,StringFormat=F0}"/><Slider Style="{StaticResource VoxSlider}" x:Name="DeEss" Maximum="100" Value="0"/></DockPanel><DockPanel Margin="0,6"><TextBlock VerticalAlignment="Center" Text="Реверберация" Width="165"/><TextBlock DockPanel.Dock="Right" Width="43" TextAlignment="Right" Text="{Binding Value,ElementName=Room,StringFormat=F0}"/><Slider Style="{StaticResource VoxSlider}" x:Name="Room" Maximum="100" Value="0"/></DockPanel></StackPanel><StackPanel x:Name="Page1" Visibility="Collapsed">
 <CheckBox Style="{StaticResource VoxCheckBox}" x:Name="NoiseAI" Content="RNNoise   ·   подавление шума" /><CheckBox Style="{StaticResource VoxCheckBox}" x:Name="LowCut" Content="Убрать гул ниже 85 Гц"/><CheckBox Style="{StaticResource VoxCheckBox}" x:Name="Gate" Content="Ослаблять шум в паузах"/><CheckBox Style="{StaticResource VoxCheckBox}" x:Name="Agc" Content="Автоматически выравнивать громкость"/>
 <StackPanel Height="54"><DockPanel><TextBlock Text="Порог шумоподавления"/><TextBlock HorizontalAlignment="Right" Foreground="#C2A9FF" x:Name="Read0" Text="-46 dB"/></DockPanel><Slider Style="{StaticResource VoxSlider}" x:Name="Tune0" Minimum="-70" Maximum="-20" Value="-46" Tag=" dB" AutomationProperties.Name="Порог шумоподавления"/></StackPanel><StackPanel Height="54"><DockPanel><TextBlock Text="Подавление в паузах"/><TextBlock HorizontalAlignment="Right" Foreground="#C2A9FF" x:Name="Read1" Text="28 dB"/></DockPanel><Slider Style="{StaticResource VoxSlider}" x:Name="Tune1" Minimum="0" Maximum="60" Value="28" Tag=" dB" AutomationProperties.Name="Подавление в паузах"/></StackPanel><StackPanel Height="54"><DockPanel><TextBlock Text="Усиление микрофона"/><TextBlock HorizontalAlignment="Right" Foreground="#C2A9FF" x:Name="Read2" Text="0 dB"/></DockPanel><Slider Style="{StaticResource VoxSlider}" x:Name="Tune2" Minimum="-18" Maximum="18" Value="0" Tag=" dB" AutomationProperties.Name="Усиление микрофона"/></StackPanel>
@@ -898,9 +937,9 @@
 <Button ContentTemplate="{StaticResource Label.reset}" Style="{StaticResource VoxButton}" Content="Вернуть оформление" Click="DefaultLook" Margin="0,8"/></StackPanel></Border></Grid></DockPanel><Grid Grid.Row="3" Margin="0,22,0,0">
 <Grid.RowDefinitions><RowDefinition Height="1"/><RowDefinition Height="104"/><RowDefinition/></Grid.RowDefinitions>
 <Rectangle Fill="#2A2933"/>
-<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition Width="188"/><ColumnDefinition Width="18"/><ColumnDefinition Width="284"/></Grid.ColumnDefinitions>
+<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="188"/><ColumnDefinition Width="12"/><ColumnDefinition Width="284"/></Grid.ColumnDefinitions>
 <ComboBox Style="{StaticResource VoxComboBox}" x:Name="Mic" Tag="MicDevice" Height="52" SelectionChanged="MicChanged" AutomationProperties.Name="Микрофон"/>
-<Button x:Name="ListenSelf" Grid.Column="2" Style="{StaticResource SoftButton}" ContentTemplate="{StaticResource Label.headphones}" Height="52" Padding="9,0" Click="ListenFromHome" Content="Прослушать себя" ToolTip="Записать 3 секунды с эффектом и проиграть только в наушниках"/>
+<Button x:Name="ListenSelf" Grid.Column="2" Style="{StaticResource SoftButton}" ContentTemplate="{StaticResource Label.headphones}" Height="52" Padding="9,0" Click="ListenFromHome" Content="Прослушать себя" ToolTip="Слушать голос с эффектом в наушниках до повторного нажатия"/>
 <TextBlock x:Name="ListenSelfStatus" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#D2CADF" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
 
 <Button ContentTemplate="{StaticResource Label.refresh}" Style="{StaticResource AccentButton}" x:Name="Toggle" Grid.Column="4" Click="Switch" FontSize="16" Height="52" Content="Повторить проверку"/>
@@ -912,8 +951,8 @@
  <Border x:Name="HubPanel" Width="1024" Height="664" Padding="26,20" Background="#19191F" BorderBrush="#403B50" BorderThickness="1" CornerRadius="24">
   <DockPanel>
    <DockPanel DockPanel.Dock="Top" Height="44">
-    <Button DockPanel.Dock="Right" Style="{StaticResource SoftButton}" Click="CloseHub" ContentTemplate="{StaticResource Label.check}" Content="Готово"/>
-    <TextBlock Text="Игровая студия" FontWeight="Bold" FontSize="26" VerticalAlignment="Center"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource SoftButton}" x:Name="HubDone" Click="CloseHub" ContentTemplate="{StaticResource Label.check}" Content="Готово"/>
+    <TextBlock x:Name="HubHeading" Text="Игровая студия" FontWeight="Bold" FontSize="26" VerticalAlignment="Center"/>
    </DockPanel>
    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,13,0,15" x:Name="HubTabs"/>
    <TextBlock x:Name="HubInfo" DockPanel.Dock="Bottom" TextTrimming="CharacterEllipsis" Foreground="#C4B5EF" FontSize="14" Margin="2,10,0,0" Height="21"/>
@@ -1044,7 +1083,7 @@
   <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#382959"/><GradientStop Color="#222032" Offset="1"/></LinearGradientBrush></Border.Background>
   <StackPanel>
    <DockPanel><Border DockPanel.Dock="Right" Padding="10,4" VerticalAlignment="Center" CornerRadius="10" Background="#39324F"><TextBlock FontWeight="SemiBold" FontSize="13" Text="Windows  x64" Foreground="#CEBDF8"/></Border>
-    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.2.1" FontSize="23" FontWeight="Bold"/></DockPanel>
+    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.2.2" FontSize="23" FontWeight="Bold"/></DockPanel>
    <TextBlock x:Name="UpdateState" Text="Проверка обновлений" FontSize="16" FontWeight="SemiBold" Foreground="#CAB6FF" Margin="0,9,0,4"/>
    <TextBlock Style="{StaticResource VoxDescription}" x:Name="UpdateDetail" FontSize="15" MaxHeight="46" TextTrimming="CharacterEllipsis"/>
    <UniformGrid Columns="2" Margin="0,14,0,0">
@@ -1065,9 +1104,9 @@
  <StackPanel x:Name="Changes" Visibility="Collapsed">
  <DockPanel Margin="0,0,0,16"><Button DockPanel.Dock="Right" Style="{StaticResource SoftButton}" Click="ToggleHistory" Content="Назад" Height="36"/><TextBlock Text="Что нового" FontSize="23" FontWeight="Bold"/></DockPanel>
  <Border CornerRadius="18" Background="#302747" Padding="18,14" Margin="0,0,0,12"><StackPanel>
- <TextBlock Text="7.2.1    ·    Звук и эффекты" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Сглажены переходы между голосами. В паузах эффекты больше не добавляют треск и шипение."/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Нажми «Прослушать себя» рядом с микрофоном, чтобы проверить голос в наушниках."/>
+ <TextBlock Text="7.2.2    ·    Прослушивание и эквалайзер" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="«Прослушать себя» передаёт голос с эффектом сразу в наушники. Нажми ещё раз для остановки."/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Двойной клик по точке эквалайзера открывает ввод дБ. Правый клик открывает меню."/>
  </StackPanel></Border>
  <TextBlock FontSize="16" FontWeight="SemiBold" Text="7.1.1    ·    Пульт на телефоне" Margin="0,0,0,8"/>
  <TextBlock FontSize="16" FontWeight="SemiBold" Text="7.0.1    ·    Обновление и перезапуск"/>

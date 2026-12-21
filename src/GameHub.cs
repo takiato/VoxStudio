@@ -70,6 +70,7 @@ public partial class VoxWindow {
             int tab=i;
             var b=ActionButton(hubTitles[i],()=>HubPage(tab),"TabButton");
             b.Margin=new Thickness(0,0,6,0);b.Padding=new Thickness(10,5,10,5);
+            if(tab==6)b.Visibility=Visibility.Collapsed; // Preserve the existing phone route.
             HubTabs.Children.Add(b);
         }
         Saver.Click+=(_,_)=>Studio.Mode=Saver.IsChecked==true?0:1;
@@ -79,17 +80,20 @@ public partial class VoxWindow {
         if(testing||Options.IsVisible||Guide.IsVisible||liveRing!=null||confirming||bindingClip!=null)return;
         Home.IsEnabled=false;SideRail.IsEnabled=false;
         Hub.Visibility=Visibility.Visible;HubPage(sender is Button b&&b.Tag is string tag?int.Parse(tag):0);
-        ((Button)HubTabs.Children[hubIndex]).Focus();
+        (hubIndex==6?HubDone:(Button)HubTabs.Children[hubIndex]).Focus();
         if(Animate.IsChecked==true)Fade(HubPanel);
     }
     void CloseHub(object sender,RoutedEventArgs e){
         extraCapture=null;CancelBind();BindLabels();
         Hub.Visibility=Visibility.Collapsed;if(phone!=null&&!phone.Connected)DisconnectPhone();Home.IsEnabled=SideRail.IsEnabled=true;
         HubBody.Children.Clear();customBind=null;statsText=transportLabel=null;seekBar=null;
-        SavePrefs();SettingsTop.Focus();
+        SavePrefs();(hubIndex==6?PhoneTop:SettingsTop).Focus();
     }
     void HubPage(int number){
         toolKeys.Clear();hubIndex=number;
+        HubBody.Margin=new Thickness(0,number==6?14:0,0,0);
+        HubTabs.Visibility=number==6?Visibility.Collapsed:Visibility.Visible;
+        HubHeading.Text=Tr(number==6?"Пульт на телефоне":"Игровая студия");
         extraCapture=null;CancelBind();
         HubBody.Children.Clear();HubInfo.Text="";
         statsText=transportLabel=null;seekBar=null;customBind=null;

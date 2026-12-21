@@ -135,7 +135,7 @@ public partial class VoxWindow {
         if(new Extras().GuideVoice||GuideNarration.IsChecked==true||SettingsGuideNarration.IsChecked==true)
             throw new InvalidDataException("Guide narration must be opt-in");
         if(!IsGuideHeadset(3u,"Headphones","Realtek")||!IsGuideHeadset(5,"USB Headset","USB Audio")||
-           IsGuideHeadset(1,"Speakers","Realtek")||IsGuideHeadset(null,"Unknown","Audio")||
+           IsGuideHeadset(3u,"Headphones","SteelSeries Sonar")||IsGuideHeadset(1,"Speakers","Realtek")||IsGuideHeadset(null,"Unknown","Audio")||
            IsGuideHeadset(3u,"CABLE Input","VB-Audio")||IsGuideHeadset(5,"Headset","Virtual Audio"))
             throw new InvalidDataException("Guide narration audio safety filter");
     }

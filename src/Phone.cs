@@ -97,7 +97,7 @@ public partial class VoxWindow {
     readonly Dictionary<string,Slot> remoteSlots=new();
     void PhoneEditor(){
         var l=leftPane;var r=rightPane;
-        Heading(l,"Пульт на телефоне");
+        Heading(l,"Как подключить");
         Add(l,Caption("Выбирай голос и запускай звуки из браузера, не сворачивая игру. Приложение на телефон не требуется."),16);
         var rows=new[]{("01","Подключи оба устройства к одной домашней сети Wi-Fi."),("02","Включи пульт и отсканируй QR-код камерой телефона."),("03","Сверь код на обоих экранах и подтверди доступ на ПК.")};
         foreach(var row in rows){

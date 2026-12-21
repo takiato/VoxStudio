@@ -8,7 +8,7 @@ public partial class VoxWindow {
         uint kind=form switch {uint v=>v,int v when v>=0=>(uint)v,_=>uint.MaxValue};
         if(kind!=Headphones&&kind!=Headset||string.IsNullOrWhiteSpace(name))return false;
         string label=name+" "+driver;
-        foreach(string marker in new[]{"cable","vb-audio","voicemeeter","virtual","loopback","виртуал","stereo mix"})
+        foreach(string marker in new[]{"cable","vb-audio","voicemeeter","sonar","broadcast","wave link","blackhole","vb audio","virtual","loopback","виртуал","stereo mix"})
             if(label.Contains(marker,StringComparison.OrdinalIgnoreCase))return false;
         return true;
     }

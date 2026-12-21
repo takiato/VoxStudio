@@ -13,13 +13,19 @@ public partial class VoxWindow {
     float[] before,after;
     Tone CurrentTone()=>new((double[])eq.Clone(),Comp.Value/100,DeEss.Value/100,Room.Value/100,NoiseAI.IsChecked==true,voice,BlendLayer(),BlendRatio.Value/100,EarlyDrive.IsChecked==true,resonance,clickFilter,roomTails);
     double[] CaptureMix()=>eq.Concat(new[]{Comp.Value,DeEss.Value,Room.Value,NoiseAI.IsChecked==true?1d:0d}).ToArray();
-    void RestoreMix(double[] v){
+    void RestoreMix(double[] v,int hidden=0){
+        CancelGain();eqHistory.Clear();hiddenBands=hidden&1023;
         if(v?.Length!=14)v=new double[14];
-        for(int i=0;i<10;i++)eq[i]=Math.Clamp(v[i],-12,12);
+        for(int i=0;i<10;i++)eq[i]=HiddenBand(i)||!double.IsFinite(v[i])?0:Math.Clamp(v[i],-12,12);
         Comp.Value=v[10];DeEss.Value=v[11];Room.Value=v[12];NoiseAI.IsChecked=v[13]>0;
         DrawEq();RefreshAudio();
     }
     void SetupMixer(){
+        Mix.PreviewKeyDown+=(_,e)=>{
+            if(EqPane.IsVisible&&gainEditor==null&&e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control){
+                UndoEq();e.Handled=true;
+            }
+        };
         foreach(var slider in new[]{Comp,DeEss,Room})slider.ValueChanged+=(_,_)=>RefreshAudio();
         NoiseAI.Click+=(_,_)=>RefreshAudio();
         MonitorVoice.Click+=(_,_)=>{
@@ -52,7 +58,8 @@ public partial class VoxWindow {
     void DrawEq(){
         var c=EqPlot.Children;
         if(handles[0]==null){
-            EqPlot.Cursor=Cursors.Hand;
+            EqPlot.Cursor=Cursors.Hand;EqPlot.MouseRightButtonUp+=BandMenu;
+            EqPlot.LostMouseCapture+=(_,_)=>drag=-1;
             area.Fill=new LinearGradientBrush(Color.FromArgb(126,146,102,255),Color.FromArgb(0,65,36,158),90);
             curveLine.Stroke=new LinearGradientBrush(Color.FromRgb(85,225,209),Color.FromRgb(192,138,255),0);
             curveLine.StrokeThickness=3;
@@ -65,7 +72,7 @@ public partial class VoxWindow {
                 var text=new TextBlock{Text=freqNames[i],FontSize=13,Width=52,TextAlignment=TextAlignment.Center,Foreground=Paint("#B5AFCF")};
                 Canvas.SetTop(text,181);Canvas.SetLeft(text,x-26);c.Add(text);
                 var value=gainLabels[i]=new TextBlock{FontSize=13,Width=50,TextAlignment=TextAlignment.Center,Foreground=Paint("#CEBBFF")};
-                Canvas.SetTop(value,3);Canvas.SetLeft(value,x-25);c.Add(value);
+                Canvas.SetTop(value,3);Canvas.SetLeft(value,x-25);c.Add(value);WireBand(i,value,text);
             }
         }
         var wave=new PathFigure{StartPoint=new Point(3,100-eq[0]*6),IsClosed=false};
@@ -74,7 +81,10 @@ public partial class VoxWindow {
             if(i==0)wave.Segments.Add(new LineSegment(new Point(x,y),true));
             else wave.Segments.Add(new BezierSegment(new Point(x-29,100-eq[i-1]*6),new Point(x-28,y),new Point(x,y),true));
             Canvas.SetTop(handles[i],y-7);
-            gainLabels[i].Text=eq[i].ToString("+0;-0;0");
+            handles[i].Visibility=HiddenBand(i)?Visibility.Hidden:Visibility.Visible;
+            gainLabels[i].Text=HiddenBand(i)?"+":eq[i].ToString("+0.##;-0.##;0");
+            gainLabels[i].ToolTip=HiddenBand(i)?(prefs.English?"Restore point":"Вернуть точку"):eq[i].ToString()+" dB";
+            System.Windows.Automation.AutomationProperties.SetName(gainLabels[i],freqNames[i]+" Hz, "+gainLabels[i].ToolTip);
         }
         wave.Segments.Add(new LineSegment(new Point(565,100-6*eq[9]),true));
         curveLine.Data=new PathGeometry(new[]{wave});
@@ -106,14 +116,6 @@ public partial class VoxWindow {
         Series(inHistory,src?.InPeak??0,HistoryIn,Level0,Db0);
         Series(outHistory,src?.Peak??0,HistoryOut,Level1,Db1);
     }
-    void FlatEq(object s,RoutedEventArgs e){Array.Clear(eq);DrawEq();RefreshAudio();}
-    void SetEq(object s,MouseButtonEventArgs e){drag=Math.Clamp((int)Math.Round((e.GetPosition(EqPlot).X-28)/57),0,9);EqPlot.CaptureMouse();DragEq(s,e);DrawEq();}
-    void DragEq(object s,MouseEventArgs e){
-        if(drag<0||e.LeftButton!=MouseButtonState.Pressed)return;
-        double v=Math.Clamp(Math.Round((100-e.GetPosition(EqPlot).Y)/6),-12,12);
-        if(eq[drag]!=v){eq[drag]=v;DrawEq();RefreshAudio();}
-    }
-    void ReleaseEq(object s,MouseButtonEventArgs e){drag=-1;EqPlot.ReleaseMouseCapture();BandInfo.Text="±12 dB";}
     void TestMic(object s,RoutedEventArgs e)=>Measure(false);
     void Calibrate(object s,RoutedEventArgs e)=>Measure(true);
     Sound probe;
@@ -131,9 +133,9 @@ public partial class VoxWindow {
         levels.Sort();return levels[(int)((levels.Count-1)*fraction)];
     }
     async void Measure(bool calibrate){
-        if(testing||audio!=null||Mic.SelectedIndex<0){Status.Text="Останови передачу и выбери микрофон.";return;}
+        if(testing||quickRun!=null||audio!=null||Mic.SelectedIndex<0){Status.Text="Останови передачу и выбери микрофон.";return;}
         if(Guarded&&SystemInput(Mic.SelectedItem as string)){Status.Text="Для теста выбери физический микрофон.";return;}
-        testing=true;UpdateComparison();Mic.IsEnabled=false;Toggle.IsEnabled=false;
+        EndQuickSound();testing=true;UpdateComparison();Mic.IsEnabled=false;Toggle.IsEnabled=false;
         try{
             Silence(null,null);
             probe=new Sound{State=Read() with {Dry=false}};

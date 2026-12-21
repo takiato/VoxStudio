@@ -9,6 +9,19 @@ public partial class VoxWindow {
     readonly VoxDiscordRpc discordPresence=new();
     string presenceLabel;
     Sound quickSound;
+    MMDeviceEnumerator previewDevices;
+    PreviewRouteWatch previewWatch;
+    sealed class PreviewRouteWatch(string id,Action lost):NAudio.CoreAudioApi.Interfaces.IMMNotificationClient {
+        public void OnDefaultDeviceChanged(DataFlow flow,Role role,string next){
+            if(flow==DataFlow.Render&&role==Role.Multimedia&&next!=id)lost();
+        }
+        public void OnDeviceStateChanged(string endpoint,DeviceState state){
+            if(endpoint==id&&state!=DeviceState.Active)lost();
+        }
+        public void OnDeviceRemoved(string endpoint){if(endpoint==id)lost();}
+        public void OnDeviceAdded(string endpoint){}
+        public void OnPropertyValueChanged(string endpoint,PropertyKey key){}
+    }
     WasapiOut quickOutput;
     MMDevice quickDevice;
     IWaveProvider quickStream;
@@ -22,12 +35,26 @@ public partial class VoxWindow {
             SavePrefs();RefreshDiscordPresence();
         };
         MuteLocal.Checked+=(_,_)=>EndQuickSound();
+        ShareMode.Checked+=(_,_)=>EndQuickSound();
+        StreamMode.Checked+=(_,_)=>EndQuickSound();
+        EchoGuard.Checked+=(_,_)=>StopHomePreview();
+        Mic.SelectionChanged+=(_,_)=>StopHomePreview();
+        StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized)StopHomePreview();};
         Page6.IsVisibleChanged+=(_,_)=>{if(!Page6.IsVisible&&!quickFromHome)EndQuickSound();};
         ListenSelf.IsVisibleChanged+=(_,_)=>{if(!ListenSelf.IsVisible&&quickFromHome)EndQuickSound();};
         Home.IsEnabledChanged+=(_,_)=>{if(!Home.IsEnabled&&quickFromHome)EndQuickSound();};
         RefreshDiscordPresence();
     }
+    long nextRouteCheck;
     void PulseCallExtras(){
+        // Notifications stop the preview immediately. Revalidate the endpoint as a fallback.
+        if(quickSound?.PreviewSink!=null&&Environment.TickCount64>=nextRouteCheck){
+            nextRouteCheck=Environment.TickCount64+1000;
+            try{
+                using var check=OpenGuideHeadphones();
+                if(Guarded||quickDevice?.State!=DeviceState.Active||check.ID!=quickDevice.ID)StopHomePreview();
+            }catch(Exception){StopHomePreview();}
+        }
         if((quickRun!=null||quickSample!=null||quickOutput!=null)&&!SafeQuickSound)EndQuickSound();
         RefreshDiscordPresence();
     }
@@ -51,6 +78,10 @@ public partial class VoxWindow {
         else OpenPage(6);
     }
     void StopQuickPlayback(){
+        if(previewDevices!=null){
+            try{previewDevices.UnregisterEndpointNotificationCallback(previewWatch);}catch(Exception){}
+            previewDevices.Dispose();previewDevices=null;previewWatch=null;
+        }
         var output=quickOutput;quickOutput=null;
         var stream=quickStream;quickStream=null;
         var device=quickDevice;quickDevice=null;
@@ -59,6 +90,7 @@ public partial class VoxWindow {
         try{device?.Dispose();}catch(Exception){}
     }
     void EndQuickSound(){
+        if(quickSound?.PreviewSink!=null)ListenSelfStatus.Text="";
         quickRun?.Cancel();
         var recording=quickSound;quickSound=null;quickSample=null;
         try{recording?.Dispose();}catch(Exception){}
@@ -71,20 +103,61 @@ public partial class VoxWindow {
         if(quickFromHome)ListenSelfStatus.Text=text;
         else QuickSoundResult.Text=text;
     }
-    void ResetListenButton()=>ListenSelf.Content="Прослушать себя";
-    async void ListenFromHome(object sender,RoutedEventArgs e){
-        if(quickFromHome&&(quickRun!=null||quickOutput!=null)){
-            EndQuickSound();ListenSelfStatus.Text="Локальная запись остановлена.";return;
-        }
-        await RecordQuickSound(true);
+    void ResetListenButton()=>ListenSelf.Content=Tr("Прослушать себя");
+    void StopHomePreview(){
+        if(quickSound?.PreviewSink!=null)EndQuickSound();
     }
-    async void RunQuickSound(object sender,RoutedEventArgs e)=>await RecordQuickSound(false);
-    async Task RecordQuickSound(bool fromHome){
+    void ListenFromHome(object sender,RoutedEventArgs e){
+        if(quickSound?.PreviewSink!=null){StopHomePreview();return;}
+        void Report(string message)=>ListenSelfStatus.Text=Tr(message);
+        if(audio!=null||renew){Report("Сначала останови передачу.");return;}
+        if(testing||quickRun!=null||probe!=null){Report("Дождись завершения теста.");return;}
+        quickFromHome=true;
+        if(!SafeQuickSound||Guarded){Report("Прослушивание заблокировано настройками защиты или звука.");return;}
+        int selected=Mic.SelectedIndex;
+        if(selected<0||selected>=ids.Count||Mic.SelectedItem is not string device||SystemInput(device)||IsCable(device,"Output")){
+            Report("Сначала выбери физический микрофон.");return;
+        }
+        StopGuideNarration();EndQuickSound();
+        try{
+            int id=ids[selected];
+            if(id<0||id>=WaveInEvent.DeviceCount||WaveInEvent.GetCapabilities(id).ProductName!=device){
+                Report("Список устройств изменился. Обнови его и повтори проверку.");return;
+            }
+            quickDevice=OpenGuideHeadphones();
+            var sink=new BufferedWaveProvider(new WaveFormat(48000,16,2)){
+                BufferDuration=TimeSpan.FromMilliseconds(80),DiscardOnBufferOverflow=true,ReadFully=true};
+            var sample=new Sound{PreviewSink=sink,State=Read() with {Dry=false},Adaptive=six.Smart,
+                Shout=Studio.Shout,Match=Studio.Match,Safe=comm.Limit,Smooth=comm.Smooth};
+            quickSound=sample;
+            var output=new WasapiOut(quickDevice,AudioClientShareMode.Shared,true,30);
+            quickOutput=output;
+            void Lost()=>Dispatcher.InvokeAsync(()=>{
+                if(quickSound!=sample)return;
+                EndQuickSound();Report("Проверь микрофон и наушники.");
+            });
+            previewDevices=new MMDeviceEnumerator();
+            previewWatch=new PreviewRouteWatch(quickDevice.ID,Lost);
+            previewDevices.RegisterEndpointNotificationCallback(previewWatch);
+            using(var check=OpenGuideHeadphones())
+                if(check.ID!=quickDevice.ID)throw new InvalidOperationException("Playback device changed");
+            output.PlaybackStopped+=(_,_)=>Lost();
+            output.Init(sink);
+            sample.Start(id,-1,_=>Lost());
+            output.Play();
+            ListenSelf.Content=Tr("Остановить");
+            Report("Слушаешь себя в наушниках. Нажми ещё раз, чтобы остановить.");
+        }catch(Exception){
+            EndQuickSound();Report("Проверь микрофон и наушники.");
+        }
+    }
+    async void RunQuickSound(object sender,RoutedEventArgs e)=>await RecordQuickSound();
+    async Task RecordQuickSound(){
         if(quickRun!=null)return;
         StopGuideNarration();
         EndQuickSound();
-        quickFromHome=fromHome;
-        if(!fromHome)CheckCall(null,null);
+        quickFromHome=false;
+        CheckCall(null,null);
         int selected=Mic.SelectedIndex;
         if(!SafeQuickSound){QuickStatus("Для записи останови передачу и выключи режим стримера или демонстрации.");return;}
         if(selected<0||selected>=ids.Count||Mic.SelectedItem is not string device||SystemInput(device)||IsCable(device,"Output")){
@@ -92,16 +165,11 @@ public partial class VoxWindow {
         using var run=new CancellationTokenSource();quickRun=run;
         bool wasMicEnabled=Mic.IsEnabled,wasToggleEnabled=Toggle.IsEnabled;
         RunQuickSample.IsEnabled=false;Mic.IsEnabled=false;Toggle.IsEnabled=false;
-        if(fromHome)ListenSelf.Content="Остановить прослушивание";
         try{
             int id=ids[selected];
             if(id<0||id>=WaveInEvent.DeviceCount||WaveInEvent.GetCapabilities(id).ProductName!=device){QuickStatus("Список устройств изменился. Обнови его и повтори проверку.");return;}
             string failure=null;
             var sample=new Sound{State=Read() with {Dry=false}};
-            if(fromHome){
-                sample.Adaptive=six.Smart;sample.Shout=Studio.Shout;sample.Match=Studio.Match;
-                sample.Safe=comm.Limit;sample.Smooth=comm.Smooth;
-            }
             quickSound=sample;
             // Negative cable index selects the local-only DSP path. No data reaches VB-CABLE.
             sample.Start(id,-1,m=>Interlocked.Exchange(ref failure,m));
@@ -117,21 +185,15 @@ public partial class VoxWindow {
             if(!sample.TestOut.Any(x=>Math.Abs(x)>.002f)){
                 QuickStatus("Микрофон слышно, но после обработки сигнала нет. Проверь громкость и порог шума.");return;}
             quickSample=sample.TestOut.ToArray();
-            if(fromHome){
-                QuickStatus("Воспроизведение только в наушниках.");
-                PlayQuickSound(null,null);
-            }else{
                 PlayQuickSample.IsEnabled=true;
                 QuickStatus(sample.NoModel?"Микрофон и обработка работают; RNNoise недоступен. Передача в Discord не проверялась.":
                     "Микрофон и обработка работают. Запись не отправлялась в Discord.");
-            }
         }catch(OperationCanceledException){QuickStatus("Локальная запись остановлена.");}
         catch(Exception){QuickStatus("Не удалось записать звук. Проверь микрофон и повтори.");}
         finally{
             var recording=quickSound;quickSound=null;quickRun=null;
             try{recording?.Dispose();}catch(Exception){}
             RunQuickSample.IsEnabled=true;Toggle.IsEnabled=wasToggleEnabled;Mic.IsEnabled=wasMicEnabled;
-            if(fromHome&&quickOutput==null){quickSample=null;ResetListenButton();}
         }
     }
     void PlayQuickSound(object sender,RoutedEventArgs e){
@@ -146,10 +208,6 @@ public partial class VoxWindow {
             output.PlaybackStopped+=(_,_)=>_ = Dispatcher.InvokeAsync(()=>{
                 if(!ReferenceEquals(quickOutput,output))return;
                 StopQuickPlayback();
-                if(quickFromHome){
-                    quickSample=null;ResetListenButton();
-                    QuickStatus("Прослушивание завершено.");
-                }
             });
             output.Init(stream);output.Play();
         }catch(Exception){StopQuickPlayback();QuickStatus("Выбери обычные наушники устройством вывода Windows, затем повтори.");}
