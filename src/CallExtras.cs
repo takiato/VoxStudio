@@ -9,6 +9,19 @@ public partial class VoxWindow {
     readonly VoxDiscordRpc discordPresence=new();
     string presenceLabel;
     Sound quickSound;
+    MMDeviceEnumerator previewDevices;
+    PreviewRouteWatch previewWatch;
+    sealed class PreviewRouteWatch(string id,Action lost):NAudio.CoreAudioApi.Interfaces.IMMNotificationClient {
+        public void OnDefaultDeviceChanged(DataFlow flow,Role role,string next){
+            if(flow==DataFlow.Render&&role==Role.Multimedia&&next!=id)lost();
+        }
+        public void OnDeviceStateChanged(string endpoint,DeviceState state){
+            if(endpoint==id&&state!=DeviceState.Active)lost();
+        }
+        public void OnDeviceRemoved(string endpoint){if(endpoint==id)lost();}
+        public void OnDeviceAdded(string endpoint){}
+        public void OnPropertyValueChanged(string endpoint,PropertyKey key){}
+    }
     WasapiOut quickOutput;
     MMDevice quickDevice;
     IWaveProvider quickStream;
@@ -35,7 +48,8 @@ public partial class VoxWindow {
     void PulseCallExtras(){
         if(quickSound?.PreviewSink!=null){
             try{
-                if(Guarded||quickDevice?.State!=DeviceState.Active)StopHomePreview();
+                using var check=OpenGuideHeadphones();
+                if(Guarded||quickDevice?.State!=DeviceState.Active||check.ID!=quickDevice.ID)StopHomePreview();
             }catch(Exception){StopHomePreview();}
         }
         if((quickRun!=null||quickSample!=null||quickOutput!=null)&&!SafeQuickSound)EndQuickSound();
@@ -61,6 +75,10 @@ public partial class VoxWindow {
         else OpenPage(6);
     }
     void StopQuickPlayback(){
+        if(previewDevices!=null){
+            try{previewDevices.UnregisterEndpointNotificationCallback(previewWatch);}catch(Exception){}
+            previewDevices.Dispose();previewDevices=null;previewWatch=null;
+        }
         var output=quickOutput;quickOutput=null;
         var stream=quickStream;quickStream=null;
         var device=quickDevice;quickDevice=null;
@@ -115,6 +133,11 @@ public partial class VoxWindow {
                 if(quickSound!=sample)return;
                 EndQuickSound();Report("Проверь микрофон и наушники.");
             });
+            previewDevices=new MMDeviceEnumerator();
+            previewWatch=new PreviewRouteWatch(quickDevice.ID,Lost);
+            previewDevices.RegisterEndpointNotificationCallback(previewWatch);
+            using(var check=OpenGuideHeadphones())
+                if(check.ID!=quickDevice.ID)throw new InvalidOperationException("Playback device changed");
             output.PlaybackStopped+=(_,_)=>Lost();
             output.Init(sink);
             sample.Start(id,-1,_=>Lost());

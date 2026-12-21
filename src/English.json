@@ -159,7 +159,7 @@
   "Эквалайзер": "Equalizer",
   "Очистка": "Cleanup",
   "По умолчанию": "Defaults",
-  "Перетащи точку, чтобы настроить усиление": "Drag a point to adjust gain",
+  "Двойной клик — ввести дБ · ПКМ — меню · Ctrl+Z": "Double-click to enter dB · Right-click for menu · Ctrl+Z",
   "Компрессор": "Compressor",
   "Деэссер": "De-esser",
   "Реверберация": "Reverb",

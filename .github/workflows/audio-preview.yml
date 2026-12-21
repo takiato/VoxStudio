@@ -27,6 +27,27 @@ jobs:
           "Commit: $env:GITHUB_SHA" | Add-Content preview/TEST-FIRST.txt -Encoding utf8
           $digest = (Get-FileHash preview/Vox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$digest  Vox.exe" | Set-Content preview/SHA256SUMS.txt -Encoding ascii
+      - name: Launch and reopen preview on disposable runner
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA VoxStudio
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $settings = Join-Path $dir settings.json
+          @{CloseTray=$false;Scan=$false;CheckReleases=$false;StartHidden=$false;Ex=@{Toured=$true}} |
+            ConvertTo-Json -Compress | Set-Content $settings -Encoding utf8NoBOM
+          foreach ($attempt in 1,2) {
+            $app = Start-Process (Resolve-Path preview/Vox.exe) -PassThru
+            for($i=0;$i -lt 120;$i++){
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Premature exit' }
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+            }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Preview startup or close failed' }
+            if (!(Get-Content $settings -Raw | ConvertFrom-Json).Last) { throw 'Missing saved profile' }
+          }
+          New-Item -ItemType Directory -Path preview/screens | Out-Null
+          Copy-Item screens/ui-*.png,screens/phone.png,screens/english.png,screens/actions.png preview/screens/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Vox-Live-Preview-win-x64

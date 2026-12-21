@@ -20,6 +20,19 @@ sealed partial class Sound {
                     (short)(32767*amplitude*Math.Sin(Math.Tau*173*(480*block+i)/48000)));
         }
 
+        using(var tone=new Sound{local=true,State=Preset(0)}){
+            double AtOneK(double gain){
+                var gains=new double[10];gains[5]=gain;
+                tone.State=tone.State with {T=tone.State.T with {Bands=gains}};
+                for(int i=0;i<480;i++)BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(2*i),(short)(1000*Math.Sin(Math.Tau*i/48)));
+                for(int n=0;n<10;n++)tone.ProcessLocked(input);
+                if(tone.bands.Count!=(gain==0?0:1))throw new InvalidDataException("EQ bypass");
+                return 10*Math.Log10(tone.TestOut.TakeLast(480).Average(x=>x*x));
+            }
+            double flat=AtOneK(0),boost=AtOneK(6.25),removed=AtOneK(0);
+            if(Math.Abs(boost-flat-6.25)>.1||Math.Abs(removed-flat)>.01)
+                throw new InvalidDataException($"EQ response: {flat}, {boost}, {removed}");
+        }
         var sink=new BufferedWaveProvider(new WaveFormat(48000,16,2)){BufferDuration=TimeSpan.FromMilliseconds(80),DiscardOnBufferOverflow=true};
         using(var preview=new Sound{local=true,State=Preset(0),PreviewSink=sink}){
             for(int n=0;n<40;n++){

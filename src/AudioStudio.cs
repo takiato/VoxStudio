@@ -52,7 +52,7 @@ public partial class VoxWindow {
         ToggleRow(l,"Ослаблять резкие щелчки клавиш",clickFilter,b=>{clickFilter=b;RefreshAudio();});
         ToggleRow(l,"Сокращать отзвук в паузах",roomTails,b=>{roomTails=b;RefreshAudio();});
         Add(l,Row(ActionButton("Чёткая речь",()=>{
-            eq[2]=-2;eq[3]=-1;eq[6]=2;eq[7]=3;DeEss.Value=32;Comp.Value=28;DrawEq();RefreshAudio();
+            RememberEq();hiddenBands&=~0xCC;eq[2]=-2;eq[3]=-1;eq[6]=2;eq[7]=3;DeEss.Value=32;Comp.Value=28;DrawEq();RefreshAudio();
             HubInfo.Text="Подняты частоты 2 и 4 кГц, смягчены свистящие звуки.";
         }),ActionButton("Калибровка",()=>{CloseHub(null,null);Go(2);Measure(true);})));
         Add(l,Caption("Для сравнения запиши фразу один раз. Меняй голос и слушай ту же запись с новой обработкой."));

@@ -84,8 +84,18 @@ public partial class VoxWindow {
             FineEffects.IsExpanded=false;EffectsScroll.ScrollToTop();Go(1,true);UpdateLayout();
             Gap(PadFind,FolderFilter,6);Gap(FolderFilter,(Button)Filters.Children[0],6);
             Screenshot("ui-pads-"+code);
+            Go(2,true);MixView(0);UpdateLayout();
+            VerifyEqualizer(code);
             Go(0,true);ApplyScale(scale);ex5.Theme=theme;PaintLook();UpdateLayout();
         }
+        int changes=0;
+        var watch=new PreviewRouteWatch("phones",()=>changes++);
+        watch.OnDefaultDeviceChanged(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.Role.Multimedia,"phones");
+        watch.OnDeviceRemoved("other");
+        if(changes!=0)throw new InvalidDataException("Unrelated endpoint interrupted preview");
+        watch.OnDefaultDeviceChanged(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.Role.Multimedia,"cable");
+        watch.OnDeviceStateChanged("phones",NAudio.CoreAudioApi.DeviceState.Unplugged);
+        if(changes!=2)throw new InvalidDataException("Missed headphone route changes");
         CheckRows("ru");
         using(var active=new Sound{State=Read()}){
             audio=active;
@@ -134,6 +144,31 @@ public partial class VoxWindow {
         if(prefs.English||!Has(ShellSurface,"АКТИВНЫЙ ГОЛОС")||!Has(ShellSurface,"Эффекты")||!Has(ShellSurface,"Игровая студия"))
             throw new InvalidDataException("RU home labels");
         Hide();
+    }
+    void VerifyEqualizer(string code){
+        var original=CaptureMix();int mask=hiddenBands;
+        FlatEq(this,null);
+        foreach(string invalid in new[]{"","NaN","1e1","12.1","-13","4,5.1","abc"})
+            if(ParseGain(invalid,out _))throw new InvalidDataException("Invalid gain accepted: "+invalid);
+        EditGain(5);gainEditor.Text=code=="ru"?"6,25":"6.25";FinishGain(true);
+        if(CurrentTone().Bands[5]!=6.25)throw new InvalidDataException("Gain edit failed");
+        EditGain(5);gainEditor.Text="-12";FinishGain(false);
+        ChangeBand(3,-3.5);ChangeBand(7,2);ChangeBand(3,0,true);
+        var saved=JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(new Preferences{Last=Capture("EQ",0)})).Last;
+        if(!Valid(saved)||saved.Mix.Length!=14)throw new InvalidDataException("EQ profile compatibility");
+        FlatEq(this,null);
+        if(hiddenBands!=0||eq.Any(v=>v!=0))throw new InvalidDataException("EQ reset");
+        UndoEq();
+        if(!HiddenBand(3)||eq[5]!=6.25)throw new InvalidDataException("EQ undo");
+        RestoreMix(saved.Mix);
+        if(hiddenBands!=0||eq[5]!=6.25)throw new InvalidDataException("Old EQ preset");
+        RestoreMix(saved.Mix,saved.HiddenBands);
+        if(!HiddenBand(3)||handles[3].Visibility!=Visibility.Hidden||eq[3]!=0||eq[5]!=6.25||eq[7]!=2)
+            throw new InvalidDataException("EQ saved state");
+        UpdateLayout();Screenshot("ui-eq-"+code);
+        ChangeBand(3,0);
+        if(HiddenBand(3)||eq[3]!=0)throw new InvalidDataException("Restore EQ point");
+        RestoreMix(original,mask);
     }
     void CheckLanguage(){
         var label=Caption("Настройки");
