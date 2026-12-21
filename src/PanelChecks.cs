@@ -18,9 +18,11 @@ public partial class VoxWindow {
         app.Dispatcher.InvokeAsync(new Action(async ()=>{
             try{
                 var shell=new VoxWindow();
+                Sound.VerifyVoiceChanges(shell.presets);
                 shell.VerifyLayout();
                 await shell.VerifyLanguageClick();
                 await shell.VerifyPhone();
+                shell.VerifyShareSwitch();
                 shell.SetDesk(3);
                 for(int i=0;i<500&&shell.analysisRun!=null;i++)await Task.Delay(20);
                 if(!shell.plotReady)throw new InvalidDataException("Waveform: "+shell.PlotInfo.Text);
@@ -29,6 +31,28 @@ public partial class VoxWindow {
         }));
         Dispatcher.PushFrame(frame);
         if(failure!=null)throw new InvalidOperationException("Panel checks failed",failure);
+    }
+    void VerifyShareSwitch(){
+        // Demo window only. No player, capture device or real profile.
+        if(!verification||audio!=null)throw new InvalidDataException("Expected isolated audio test");
+        using var test=new Sound{State=Read(),Headset=headQueue,Monitor=true};
+        MonitorVoice.IsChecked=true;
+        audio=test;
+        try{
+            headQueue.AddSamples(new byte[1920],0,1920);
+            ShareMirror.IsChecked=true;CallChanged(ShareMirror,null);
+            if(!Sharing||!LocalOff||!Guarded||MonitorVoice.IsEnabled||test.Monitor||
+                test.Headset!=null||headQueue.BufferedBytes!=0||audio!=test)
+                throw new InvalidDataException("Share mode did not isolate local monitoring");
+            StoreFive();
+            if(!ex5.Share)throw new InvalidDataException("Share mode not persisted");
+            // Turn sharing off with no open mic, as when leaving a call.
+            audio=null;
+            ShareMode.IsChecked=false;CallChanged(ShareMode,null);
+            if(Sharing||ShareMirror.IsChecked==true)throw new InvalidDataException("Share switches disagree");
+            MonitorVoice.IsChecked=false;
+            StoreFive();
+        }finally{audio=null;}
     }
     void VerifyLayout(){
         var canvas=(FrameworkElement)Content;

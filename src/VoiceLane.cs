@@ -4,7 +4,8 @@ using System.Linq;
 sealed record Layer(int Mode,double Pitch,double Robot,double Echo,double Drive,double Gain);
 sealed class VoiceLane {
     readonly float[] history=new float[4096],delay=new float[38400];
-    int head,echoHead,mode=-1;
+    const int primeFrames=240; // 5 ms at 48 kHz
+    int head,echoHead,mode=-1,priming;
     double phase,carrier,low,high,step,robot,robotStep,drive,norm,echo,scale;
     Settings configured; Layer configuredLayer;
     public void Idle(){mode=-1;configured=null;configuredLayer=null;}
@@ -15,6 +16,7 @@ sealed class VoiceLane {
         int next=extra?.Mode??s.T.Mode;
         if(mode!=next){
             Array.Clear(history);Array.Clear(delay);Array.Clear(layer);
+            priming=primeFrames;
             phase=carrier=low=high=sine=mid=sub=held=0;tick=head=echoHead=0;mode=next;
         }
         step=(1-Math.Pow(2,(extra?.Pitch??s.Pitch)/12))/2400;
@@ -27,9 +29,12 @@ sealed class VoiceLane {
     }
     public double Render(double x,Settings s){
         low+=.0233*(x-low);high+=.345*(x-high);
-        x=Character(x)+s.Bass*low+s.Air*(x-high);
+        double writeGain=1-priming/(double)primeFrames;
+        x=Character(x,writeGain)+s.Bass*low+s.Air*(x-high);
         if(drive>0&&s.T.Early)x=Math.Tanh(drive*x)/norm;
-        history[head]=(float)x;
+        // A newly selected effect starts mid-wave. Taper only writes to cold
+        // delay lines so their first non-zero sample cannot reappear as a click.
+        history[head]=(float)(x*writeGain);
         if(step!=0){
             phase+=step;phase-=Math.Floor(phase);
             double w=.5-.5*Math.Cos(Math.Tau*phase);
@@ -45,7 +50,8 @@ sealed class VoiceLane {
             int read=echoHead-s.Delay;
             x+=echo*delay[read<0?read+delay.Length:read];
         }
-        delay[echoHead]=(float)Math.Clamp(x*.65,-1,1);
+        delay[echoHead]=(float)Math.Clamp(x*.65*writeGain,-1,1);
+        if(priming>0)priming--;
         if(++echoHead==delay.Length)echoHead=0;
         return x*scale;
     }
@@ -57,15 +63,14 @@ sealed class VoiceLane {
     double sine,mid,sub,held;
     long tick;
     readonly float[] layer=new float[4096];
-    readonly Random random=new();
-    double Character(double x){
+    double Character(double x,double writeGain){
         if(mode<6)return x;
         mid+=.32*(x-mid);sub+=.06*(x-sub);tick++;
         if(mode==6)return Math.Tanh(1.6*(x+.5*sub));
-        if(mode==7)return Math.Tanh(4*(mid-sub))*.63+random.NextDouble()*.004-.002;
+        if(mode==7)return Math.Tanh(4*(mid-sub))*.63;
         if(mode==14)return (mid-sub)*1.55;
         sine+=.00013;if(sine>=1)sine-=1;double w=Math.Sin(Math.Tau*sine);
-        layer[tick&4095]=(float)x;
+        layer[tick&4095]=(float)(x*writeGain);
         double copy=layer[(tick-1300-(int)(w*85))&4095];
         switch(mode){
 
@@ -73,7 +78,7 @@ sealed class VoiceLane {
             case 8:return x*.75+copy*.35;
             case 9:return x*.77+copy*.43;
             case 10:return x*.78+copy*.28;
-            case 11:return mid*.9+copy*.22+(random.Next(12500)==0 ? .07:0);
+            case 11:return mid*.9+copy*.22;
             case 12:return x*(.66+.3*w)+copy*.5;
             case 13:return Math.Tanh(1.7*x+copy*.95);
 
@@ -96,7 +101,7 @@ sealed class VoiceLane {
             case 31:return 1.07*x-.29*sub+.14*copy;
             case 32:return (.75*x+.4*copy)*(.78+.22*w);
             case 33:return .71*mid+.38*copy-.28*layer[(tick-3420)&4095];
-            case 34:return Math.Tanh(2.8*(mid-.87*sub))*.75+random.NextDouble()*.001-.0005;
+            case 34:return Math.Tanh(2.8*(mid-.87*sub))*.75;
             case 35:return 1.14*x-.53*mid+.21*copy+.17*layer[(tick-320)&4095];
             default:return x;
         }
