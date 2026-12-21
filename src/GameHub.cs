@@ -91,6 +91,7 @@ public partial class VoxWindow {
     }
     void HubPage(int number){
         toolKeys.Clear();hubIndex=number;
+        HubBody.Margin=new Thickness(0,number==6?14:0,0,0);
         HubTabs.Visibility=number==6?Visibility.Collapsed:Visibility.Visible;
         HubHeading.Text=Tr(number==6?"Пульт на телефоне":"Игровая студия");
         extraCapture=null;CancelBind();

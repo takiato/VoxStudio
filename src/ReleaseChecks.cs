@@ -80,6 +80,13 @@ public partial class VoxWindow {
             if(EffectsScroll.Template.FindName("PART_VerticalScrollBar",EffectsScroll) is not System.Windows.Controls.Primitives.ScrollBar bar||
                 bar.Template.FindName("PART_Track",bar) is not System.Windows.Controls.Primitives.Track track||track.Thumb==null||bar.Width!=14)
                 throw new InvalidDataException("Effects scroll style");
+            var horizontal=new System.Windows.Controls.Primitives.ScrollBar{
+                Style=(Style)FindResource(typeof(System.Windows.Controls.Primitives.ScrollBar)),
+                Orientation=Orientation.Horizontal,Width=150,Maximum=100,ViewportSize=25};
+            horizontal.Measure(new Size(150,14));horizontal.Arrange(new Rect(0,0,150,14));
+            if(horizontal.Template.FindName("PART_Track",horizontal) is not System.Windows.Controls.Primitives.Track h||
+                h.IsDirectionReversed||h.Orientation!=Orientation.Horizontal||h.Thumb.ActualWidth<=0)
+                throw new InvalidDataException("Horizontal scrollbar");
             Screenshot("ui-voices-"+code);
             FineEffects.IsExpanded=false;EffectsScroll.ScrollToTop();Go(1,true);UpdateLayout();
             Gap(PadFind,FolderFilter,6);Gap(FolderFilter,(Button)Filters.Children[0],6);
@@ -108,6 +115,10 @@ public partial class VoxWindow {
             guard.IsChecked=false;
             quickFromHome=true;
             quickSound=new Sound{PreviewSink=new NAudio.Wave.BufferedWaveProvider(new NAudio.Wave.WaveFormat(48000,16,2))};
+            double previous=Knob4.Value;
+            Knob4.Value=previous==70?80:70;
+            if(quickSound.State?.Gain!=Knob4.Value/100)throw new InvalidDataException("Stale preview effect settings");
+            Knob4.Value=previous;
             guard.IsChecked=true;
             if(quickSound!=null)throw new InvalidDataException("Preview survived "+guard.Name);
             guard.IsChecked=saved;

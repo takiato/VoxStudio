@@ -44,7 +44,15 @@ jobs:
               if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
             }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw 'Preview startup or close failed' }
-            if (!(Get-Content $settings -Raw | ConvertFrom-Json).Last) { throw 'Missing saved profile' }
+            $profile = Get-Content $settings -Raw | ConvertFrom-Json
+            if (!$profile.Last -or $profile.Last.Mix.Count -ne 14) { throw 'Missing saved profile' }
+            if ($attempt -eq 1) {
+              $profile.Last.Mix[5] = 6.25
+              $profile.Last.HiddenBands = 8
+              $profile | ConvertTo-Json -Depth 64 -Compress | Set-Content $settings -Encoding utf8NoBOM
+            } elseif ($profile.Last.Mix[5] -ne 6.25 -or $profile.Last.HiddenBands -ne 8 -or $profile.Last.Mix[3] -ne 0) {
+              throw 'Equalizer state changed on reopen'
+            }
           }
           New-Item -ItemType Directory -Path preview/screens | Out-Null
           Copy-Item screens/ui-*.png,screens/phone.png,screens/english.png,screens/actions.png preview/screens/

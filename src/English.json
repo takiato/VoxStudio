@@ -767,6 +767,7 @@
   "Используй только доверенную сеть. Локальный HTTP без шифрования. Если Windows запросит доступ, разреши только частные сети.": "Use a trusted network only. Local HTTP is unencrypted. If prompted by Windows, allow private networks only.",
   "Телефон видит названия голосов и звуков. Аудио остаётся на ПК. Запустить передачу можно только на компьютере.": "Your phone sees voice and sound names. Audio stays on the PC. Only the PC can start broadcasting.",
   "Телефон подключён": "Phone connected",
+  "Как подключить": "How to connect",
   "Подключение": "Connection",
   "Сопряжение": "Pairing",
   "Сетевой адрес компьютера": "PC network address",

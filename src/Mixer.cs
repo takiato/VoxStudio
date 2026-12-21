@@ -21,6 +21,11 @@ public partial class VoxWindow {
         DrawEq();RefreshAudio();
     }
     void SetupMixer(){
+        Mix.PreviewKeyDown+=(_,e)=>{
+            if(EqPane.IsVisible&&gainEditor==null&&e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control){
+                UndoEq();e.Handled=true;
+            }
+        };
         foreach(var slider in new[]{Comp,DeEss,Room})slider.ValueChanged+=(_,_)=>RefreshAudio();
         NoiseAI.Click+=(_,_)=>RefreshAudio();
         MonitorVoice.Click+=(_,_)=>{

@@ -45,8 +45,11 @@ public partial class VoxWindow {
         Home.IsEnabledChanged+=(_,_)=>{if(!Home.IsEnabled&&quickFromHome)EndQuickSound();};
         RefreshDiscordPresence();
     }
+    long nextRouteCheck;
     void PulseCallExtras(){
-        if(quickSound?.PreviewSink!=null){
+        // Notifications stop the preview immediately. Revalidate the endpoint as a fallback.
+        if(quickSound?.PreviewSink!=null&&Environment.TickCount64>=nextRouteCheck){
+            nextRouteCheck=Environment.TickCount64+1000;
             try{
                 using var check=OpenGuideHeadphones();
                 if(Guarded||quickDevice?.State!=DeviceState.Active||check.ID!=quickDevice.ID)StopHomePreview();
@@ -100,7 +103,7 @@ public partial class VoxWindow {
         if(quickFromHome)ListenSelfStatus.Text=text;
         else QuickSoundResult.Text=text;
     }
-    void ResetListenButton()=>ListenSelf.Content="Прослушать себя";
+    void ResetListenButton()=>ListenSelf.Content=Tr("Прослушать себя");
     void StopHomePreview(){
         if(quickSound?.PreviewSink!=null)EndQuickSound();
     }

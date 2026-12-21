@@ -76,7 +76,6 @@ public partial class VoxWindow {
             if(e.Key==Key.Delete)ChangeBand(i,0,true);
             else if(e.Key is Key.Enter or Key.Space){if(HiddenBand(i))ChangeBand(i,0);else EditGain(i);}
             else if(e.Key is Key.Up or Key.Down)ChangeBand(i,Math.Clamp(eq[i]+(e.Key==Key.Up?1:-1),-12,12));
-            else if(e.Key==Key.Z&&Keyboard.Modifiers==ModifierKeys.Control)UndoEq();
             else return;
             e.Handled=true;
         };

@@ -74,6 +74,7 @@ public partial class VoxWindow:Window {
             slider.ValueChanged+=(_,_)=>{
                 value.Text=slider.Value.ToString("0")+unit;
                 if(audio!=null&&!changingVoice&&!restoring)audio.State=Read();
+                if(quickSound?.PreviewSink!=null&&!changingVoice&&!restoring)quickSound.State=Read() with {Dry=false};
                 if(probe!=null&&!changingVoice&&!restoring)probe.State=Read() with {Dry=false};
             };
         }
