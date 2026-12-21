@@ -55,6 +55,15 @@ public partial class VoxWindow {
         if(peak<100||peak>400||BitConverter.ToInt16(sliderSample,0)!=0||BitConverter.ToInt16(sliderSample,sliderSample.Length-4)!=0)
             throw new InvalidDataException("Slider sound level or fade");
         CheckLanguage();
+        VerifyGuideNarration();
+        if(new Communication().ShowDiscordPresence||DiscordPresenceOption.IsChecked==true||PlayQuickSample.IsEnabled)
+            throw new InvalidDataException("Discord activity or quick sample is not opt-in");
+        if(FineEffects.IsExpanded||Knob0.Value!=0||Knob4.Maximum!=180)
+            throw new InvalidDataException("Default quick effects layout");
+        FineEffects.IsExpanded=true;Layout();
+        if(Knob2.ActualHeight<=0||Knob3.ActualHeight<=0||Controls.DesiredSize.Height>EffectsPanel.ActualHeight)
+            throw new InvalidDataException("Expanded fine effects layout");
+        FineEffects.IsExpanded=false;Layout();
         Home.BeginAnimation(OpacityProperty,null);Bubble.Visibility=Visibility.Collapsed;
         DrawWave();DrawWave();Layout();
         Screenshot("home");

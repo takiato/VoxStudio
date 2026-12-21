@@ -12,6 +12,7 @@ public partial class VoxWindow {
     public class Extras{
         public bool Seeded{get;set;}
         public bool Toured{get;set;}
+        public bool GuideVoice{get;set;}
         public List<Clip> Clips{get;set;}=new();
         public Dictionary<string,int> Keys{get;set;}=new();
         public Dictionary<string,string> Games{get;set;}=new();
@@ -74,6 +75,7 @@ public partial class VoxWindow {
         ex5.Game=SwitchGame.IsChecked==true;ex5.Popups=Popups.IsChecked==true;ex5.Eco=Saver.IsChecked==true;ex5.Share=Sharing;
     }
     void EndFive(){
+        discordPresence.End();EndQuickSound();
         EndSix();finder?.Close();DisconnectPhone();
         probe?.Dispose();probe=null;
         slow.Stop();previewRequest++;StopPreview();headset?.Dispose();http.Dispose();
@@ -89,6 +91,8 @@ public partial class VoxWindow {
         if(now>endNotice&&flash?.IsVisible==true)flash.Hide();
         HoldTick();ReleaseSounds();
         UpdateSignal(now);
+        PulseCallExtras();
+        if((guideVoiceRequest!=null||guideVoiceOutput!=null)&&!CanNarrateGuide())StopGuideNarration();
     }
     void Navigate(object s,RoutedEventArgs e)=>Go(TagInt(s));
     void Go(int n,bool tutorial=false){

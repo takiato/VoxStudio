@@ -26,7 +26,7 @@ public partial class VoxWindow {
     int picked,offset;
     Slider[] detail;
     CheckBox[] flags;
-    StackPanel[] pages;
+    FrameworkElement[] pages;
     Button[] navigation;
     static double Db(double v)=>Math.Pow(10,v/20);
     void RefreshAudio(){
@@ -40,7 +40,7 @@ public partial class VoxWindow {
         UpdateTray();
     }
     void SetupPanels(){
-        pages=new[]{Page0,null,null,Page3,Page4,Page5,Page6,Page7,Page8};
+        pages=new FrameworkElement[]{Page0,null,null,Page3,Page4,Page5,Page6,Page7,Page8};
         navigation=new Button[]{null,null,null,Nav3,Nav4,Nav5,Nav6,Nav7,Nav8};
         detail=new[]{Tune0,Tune1,Tune2,Tune3,Tune4,Tune5,Tune6};
         flags=new[]{LowCut,Gate,Agc,Limit};

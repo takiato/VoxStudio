@@ -89,6 +89,7 @@ public partial class VoxWindow:Window {
         if(prefs.Save && prefs.Values?.Length==5)
             for(int i=0;i<5;i++)sliders[i].Value=prefs.Values[i];
         RestoreExtras();
+        InitGuideNarration();
         ShowRow(VoiceRow(voice)-1,false);
         if(prefs.Scan) Scan(); else Idle();
         Fade(Home);
@@ -327,7 +328,7 @@ public partial class VoxWindow:Window {
         NotifyDriver();
     }
     void Scan(){
-        if(testing){Hint.Text="Дождись завершения теста.";return;}
+        if(testing||quickRun!=null){Hint.Text="Дождись завершения теста.";return;}
         Stop();scanning=true;
         Mic.Items.Clear();ids.Clear();cable=-1;hasReturn=false;
         try{
@@ -369,7 +370,7 @@ public partial class VoxWindow:Window {
     }
     void Switch(object sender,RoutedEventArgs e){
         if(Guide.Visibility==Visibility.Visible)return;
-        if(testing){Status.Text="Дождись завершения теста.";return;}
+        if(testing||quickRun!=null){Status.Text="Дождись завершения теста.";return;}
         if(audio!=null){Stop();Status.Text="Передача остановлена.";return;}
         if(comm.Push&&!ext.ContainsValue("!Talk")){Status.Text="Назначь клавишу речи в разделе «Игра и стрим».";return;}
         if(!scanned||!Ready){alerted=false;Scan();return;}
@@ -378,6 +379,7 @@ public partial class VoxWindow:Window {
             reconnectName=Mic.SelectedItem as string;int id=ids[Mic.SelectedIndex];
             if(WaveInEvent.GetCapabilities(id).ProductName!=(string)Mic.SelectedItem||
                !WaveOut.GetCapabilities(cable).ProductName.StartsWith("CABLE Input",StringComparison.OrdinalIgnoreCase)){Scan();return;}
+            EndQuickSound();StopGuideNarration();
             dry=quiet||ext.ContainsValue("hold");var current=new Sound{Economy=Saver.IsChecked==true,Mode=Studio.Mode,UseWasapi=Studio.Wasapi,Cushion=Studio.BufferAssist?Math.Clamp(Studio.Cushion,0,36):0,State=Read(),Headset=LocalOff?null:headQueue,Monitor=!Guarded&&MonitorVoice.IsChecked==true};
             audio=current;SyncTalk();SyncAudioOptions();
             current.Start(id,cable,msg=>Dispatcher.InvokeAsync(()=>{if(audio==current){LogIssue("audio-disconnected");Stop();due=Environment.TickCount64+3500;renew=AutoConnect.IsChecked==true;Status.Text=msg;}}));

@@ -34,11 +34,12 @@ public partial class VoxWindow{
     }
     void GuideAgain(object s,RoutedEventArgs e){
         if(Options.Visibility==Visibility.Visible)ShowOptions(null,null);
+        EndQuickSound();
         steps=new[]{
-            new Walk(0,Mic,"Выбери свой микрофон","Здесь выбирается физический микрофон. Подключи наушники и оставь их устройством вывода Windows.","Перед началом разговора проверь звук во вкладке «Микшер»."),
+            new Walk(0,Mic,"Добро пожаловать в Vox Studio","Выбери физический микрофон. Подключи наушники и оставь их устройством вывода Windows.","Нажми «Проверка звука», чтобы записать три секунды и послушать результат только у себя."),
             new Walk(0,Toggle,"Как запустить передачу","Эта кнопка включает и останавливает передачу. Если нет VB-CABLE, после подсказок появится предложение скачать драйвер.","В игре, чате или программе записи выбери CABLE Output как микрофон. Для вывода оставь наушники."),
             new Walk(0,VoiceLibrary,"Все 36 голосов рядом","Крути колёсико над карточками или нажимай стрелки. Клик по голосу сразу меняет эффект.","Перетаскивай карточки и разделы слева, чтобы поменять их местами."),
-            new Walk(0,EffectsPanel,"Настрой звучание","Начни с высоты тона и громкости. Добавляй эхо и перегруз понемногу. Сброс возвращает исходное звучание пресета.","Тонкая настройка находится в микшере на вкладке «Эффекты»."),
+            new Walk(0,EffectsPanel,"Настрой звучание","Начни с высоты тона и громкости. Добавляй эхо и перегруз понемногу. Сброс возвращает исходное звучание пресета.","Открой «Тонкую настройку» справа, чтобы показать эхо и перегруз."),
             new Walk(0,SaveVoiceTop,"Сохрани свой голос","Нажми «+ Сохранить», выбери имя и иконку. Здесь же доступны импорт и экспорт пресета.","Сохранённые карточки появятся во вкладке «Мои голоса»."),
             new Walk(2,EqPlot,"Микшер и проверка","Перетаскивай точки эквалайзера. Для калибровки останови передачу, помолчи четыре секунды и говори шесть секунд.","При показе экрана включи «Демонстрация экрана» в микшере. Vox отключит прослушивание."),
             new Walk(1,WebButton,"Найди музыку и звуки","Открой интернет-каталог и введи запрос, например piano. Выбор результата не включает звук. Нажми «Прослушать», чтобы проверить его.","Начальная громкость интернет-прослушивания — 20%. Для своих файлов используй «Добавить файл»."),
@@ -76,10 +77,12 @@ public partial class VoxWindow{
         else {left=x>460?x-454:x+w+18;top=Math.Clamp(y+h*.5-ht*.5,20,704-ht);}
         Coach.Margin=new Thickness(Math.Clamp(left,20,693),top,0,0);
         Fade(Coach);Fade(SpotRing);
+        PlayGuideNarration();
     }
     void GuideNext(object s,RoutedEventArgs e){if(++step==steps.Length)FinishGuide(null,null);else ShowStep();}
     void GuideBack(object s,RoutedEventArgs e){step=Math.Max(0,step-1);ShowStep();}
     void FinishGuide(object s,RoutedEventArgs e){
+        StopGuideNarration();
         Guide.Visibility=Visibility.Collapsed;ex5.Toured=true;
         ShowRow(priorRow,false);if(priorMine)MineClick(null,null);
         MixView(priorMixer);Go(priorScreen);SavePrefs();NotifyDriver();
