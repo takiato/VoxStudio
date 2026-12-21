@@ -85,3 +85,31 @@ jobs:
         run: |
           $r = Invoke-RestMethod 'https://api.github.com/repos/takiato/VoxStudio/releases/latest'
           if ($r.id -ne 490429201 -or !$r.immutable -or $r.tag_name -ne 'v7.1.1') { throw 'Latest changed' }
+      - name: Prepare test files
+        run: |
+          $digest = (Get-FileHash installer/VoxStudio-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  VoxStudio-Setup.exe" | Set-Content installer/SHA256SUMS.txt -Encoding ascii
+          Write-Host "Installer SHA256 $digest"
+          @'
+          Vox Studio 7.2.0 • Тестовая сборка Windows x64 • 144a857b5f311ed5b192c5416d4f82690f963042
+          Только для проверки. Используйте чистую виртуальную машину Windows 10/11 x64 со снимком для возврата. Не используйте основной профиль.
+
+          1. Распакуйте ZIP. В PowerShell выполните Get-FileHash .\VoxStudio-Setup.exe -Algorithm SHA256 и сравните результат с SHA256SUMS.txt и журналом CI. При расхождении остановитесь.
+          2. Запустите VoxStudio-Setup.exe обычным пользователем. Сначала пропустите установку драйвера и проверьте запуск Vox. Для следующего теста восстановите снимок.
+          3. При необходимости выберите VB-CABLE. Проверьте издателя в запросе Windows. Если показано Remove Driver, закройте мастер. Для установки нажмите Install Driver. Не отключайте защиту Windows.
+          4. Перезагрузите только тестовую машину. Проверьте CABLE Input, CABLE Output и устройства по умолчанию. Для воспроизведения оставьте наушники. В Vox выберите физический микрофон, в приложении для звонка выберите CABLE Output.
+          5. Проверьте локальную пробу и голос. Для проверки эха нужен звонок вдвоём с демонстрацией окна. Удаление Vox сохраняет драйвер. Для возврата восстановите снимок.
+
+          VB-CABLE от VB-Audio • Donationware • https://vb-audio.com/Cable/
+          '@ | Set-Content installer/TEST-RU.txt -Encoding utf8BOM
+      - name: Save test installer for five days
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: VoxStudio-7.2.0-test-win-x64-144a857
+          retention-days: 5
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            installer/VoxStudio-Setup.exe
+            installer/SHA256SUMS.txt
+            installer/TEST-RU.txt
