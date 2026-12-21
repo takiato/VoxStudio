@@ -10,6 +10,7 @@ public partial class VoxWindow {
         public bool Protect {get;set;}
         public bool Limit {get;set;}=true;
         public bool Stream {get;set;}
+        public bool ShowDiscordPresence {get;set;}
         public bool Push {get;set;}
         public bool Smooth {get;set;}=true;
         public bool Level {get;set;}
@@ -52,6 +53,7 @@ public partial class VoxWindow {
         ReplayLength.SelectionChanged+=CallChanged;
         SettingsSearch.TextChanged+=(_,_)=>FilterSettings();
         SetupOrder();
+        InitCallExtras();
     }
     void FilterSettings(){
         string query=SettingsSearch.Text.Trim();
@@ -113,6 +115,7 @@ public partial class VoxWindow {
             if(screenId==5&&deskIndex==1)LoadScene(sceneIndex);
         }
         if(sender==TalkMode)SyncTalk();
+        PulseCallExtras();
         SyncAudioOptions();SavePrefs();
     }
     void CheckCall(object sender,RoutedEventArgs e){
@@ -135,7 +138,7 @@ public partial class VoxWindow {
             }
         }catch{error="Проверь наушники и устройство связи по умолчанию в Windows.";}
         CallReport.Foreground=Paint(error==null?"#87E8D3":"#FFC18D");
-        CallReport.Text=error??"Микрофон и VB-CABLE доступны. Выход Windows отделён от кабеля.";
+        CallReport.Text=error??"Микрофон и VB-CABLE доступны в Windows. Discord и звук трансляции проверяются отдельно.";
     }
     long signalAt,peakUntil,voiceUntil;
     bool wasMuted;

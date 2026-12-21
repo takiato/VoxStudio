@@ -5,7 +5,7 @@
 Vox changes your voice in real time and mixes in music and sound effects. Use it with games, calls, browsers and recording apps that let you choose a microphone.
 
 1. Run the installer. Click **RU** next to Help to switch to English. Vox remembers this setting.
-2. Install [VB-CABLE](https://vb-audio.com/Cable/) if prompted. Restart Windows after installing the driver.
+2. The 7.2.0 installer includes the original VB-CABLE package by VB-Audio (Donationware, [support the author](https://vb-audio.com/Cable/)). If missing, select it in Vox setup, approve elevation and click **Install Driver**. Close the wizard if it offers **Remove Driver**. Restart Windows after installation. Verify both cable endpoints and your default input and output devices, which Windows may change.
 3. Select a physical microphone in Vox. Use headphones as the Windows playback device. In your chat, game or recording app choose **CABLE Output** as the microphone.
 4. Use **Mixer** to test your sound. Choose a voice, adjust the sliders and click **Go live**.
 
