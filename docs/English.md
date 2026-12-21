@@ -4,10 +4,10 @@
 
 Change your voice in real time and mix music or sound effects into games, calls and OBS streams. Record a sample in Mixer to compare your voice before and after processing.
 
-![Voice selection and effects, Russian interface](v7.2.0/home.png)
+![Voice selection and effects](v7.2.0/en/home.png)
 *Choose a voice and adjust pitch and volume. Expand Fine tuning for echo and overdrive.*
 
-Select **RU** next to Help to switch to English. Vox remembers your choice. The desktop pairing screenshot below shows English. The other screenshots show the Russian interface.
+Select **RU** next to Help to switch to English. Vox remembers your choice.
 
 ## Quick start
 
@@ -22,8 +22,8 @@ Silent updates skip driver installation. Run setup manually to add the driver.
 Use a radial menu to choose a voice or sound while playing. Assign different actions to the same key in different game profiles.
 
 <table>
-<tr><td width="50%"><img src="v7.2.0/actions.png" alt="Quick actions and voice protection, Russian interface" width="100%"></td><td width="50%"><img src="v7.2.0/community.png" alt="Community preset browser, Russian interface" width="100%"></td></tr>
-<tr><td>Assign shortcuts and choose which sounds play while a key is held.</td><td>Preview a voice preset and add it to your collection.</td></tr>
+<tr><td width="50%"><img src="v7.2.0/en/actions.png" alt="Quick actions and voice protection" width="100%"></td><td width="50%"><img src="v7.2.0/en/games.png" alt="Game profile and automatic switching" width="100%"></td></tr>
+<tr><td>Assign shortcuts and choose which sounds play while a key is held.</td><td>Save a voice preset, wheel and soundpad folder for each game.</td></tr>
 </table>
 
 ## Phone remote
@@ -31,7 +31,7 @@ Use a radial menu to choose a voice or sound while playing. Assign different act
 Connect your PC and phone to the same trusted private network. Click the phone icon next to Settings, select **Show QR code**, scan it and compare the six characters before approving on your PC.
 
 <table>
-<tr><td width="75%"><img src="v7.2.0/english.png" alt="Phone pairing in Game Studio" width="100%"></td><td width="25%"><img src="v7.2.0/mobile.png" alt="Phone remote, Russian interface" width="100%"></td></tr>
+<tr><td width="75%"><img src="v7.2.0/english.png" alt="Phone pairing in Game Studio" width="100%"></td><td width="25%"><img src="v7.2.0/en/mobile.png" alt="Phone remote" width="100%"></td></tr>
 <tr><td>Pair your phone in Game Studio. Start broadcasting from the PC.</td><td>Switch voices and play sounds from your phone.</td></tr>
 </table>
 
