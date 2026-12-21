@@ -727,7 +727,9 @@
 <Grid><UniformGrid x:Name="SavedCards" Columns="3" Rows="2" Margin="-5,0"/>
 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" x:Name="Empty"><TextBlock Text="Здесь появятся твои голоса" FontSize="18" Margin="0,0,0,12"/><Button ContentTemplate="{StaticResource Label.save}" Style="{StaticResource AccentButton}" Click="SavePanel" Content="Сохранить первый голос"/></StackPanel></Grid></DockPanel></Grid></DockPanel>
 <DockPanel x:Name="EffectsPanel" Grid.Column="2"><DockPanel DockPanel.Dock="Top" Height="41"><TextBlock Text="Эффекты" FontSize="20" FontWeight="SemiBold"/><Button ContentTemplate="{StaticResource Label.reset}" Click="ResetVoice" Style="{StaticResource Flat}" Content="Сбросить" Padding="9,4" Foreground="#BEA6FF" FontSize="13" VerticalAlignment="Top" HorizontalAlignment="Right"/></DockPanel>
-<Border Background="#1A1A21" CornerRadius="16" BorderBrush="#2B2B34" BorderThickness="1" Padding="20,12,20,0"><StackPanel x:Name="Controls">
+<Border Background="#1A1A21" CornerRadius="16" BorderBrush="#2B2B34" BorderThickness="1" ClipToBounds="True">
+ <ScrollViewer x:Name="EffectsScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
+ <StackPanel x:Name="Controls" Margin="20,12,20,6">
 <StackPanel Height="54"><DockPanel><TextBlock Text="Высота тона" FontSize="15" Foreground="#E0DEEB"/><TextBlock Text="0 пт" x:Name="Value0" HorizontalAlignment="Right" FontSize="15" Foreground="#C4ADFF" FontWeight="SemiBold"/></DockPanel>
 <Slider Style="{StaticResource VoxSlider}" x:Name="Knob0" AutomationProperties.Name="Высота тона" Minimum="-12" Maximum="12" Value="0"/></StackPanel>
 <StackPanel Height="54"><DockPanel><TextBlock Text="Робот" FontSize="15" Foreground="#E0DEEB"/><TextBlock Text="0 %" x:Name="Value1" HorizontalAlignment="Right" FontSize="15" Foreground="#C4ADFF" FontWeight="SemiBold"/></DockPanel>
@@ -764,7 +766,7 @@
 <StackPanel Height="54"><DockPanel><TextBlock Text="Перегруз" FontSize="15" Foreground="#E0DEEB"/><TextBlock Text="0 %" x:Name="Value3" HorizontalAlignment="Right" FontSize="15" Foreground="#C4ADFF" FontWeight="SemiBold"/></DockPanel>
 <Slider Style="{StaticResource VoxSlider}" x:Name="Knob3" AutomationProperties.Name="Перегруз" Minimum="0" Maximum="100" Value="0"/></StackPanel>
 </StackPanel></Expander>
-</StackPanel></Border></DockPanel>
+</StackPanel></ScrollViewer></Border></DockPanel>
 </Grid>
 <Grid x:Name="Board" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed">
 <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="68"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -896,11 +898,13 @@
 <Button ContentTemplate="{StaticResource Label.reset}" Style="{StaticResource VoxButton}" Content="Вернуть оформление" Click="DefaultLook" Margin="0,8"/></StackPanel></Border></Grid></DockPanel><Grid Grid.Row="3" Margin="0,22,0,0">
 <Grid.RowDefinitions><RowDefinition Height="1"/><RowDefinition Height="104"/><RowDefinition/></Grid.RowDefinitions>
 <Rectangle Fill="#2A2933"/>
-<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition Width="284"/></Grid.ColumnDefinitions>
+<Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition Width="188"/><ColumnDefinition Width="18"/><ColumnDefinition Width="284"/></Grid.ColumnDefinitions>
 <ComboBox Style="{StaticResource VoxComboBox}" x:Name="Mic" Tag="MicDevice" Height="52" SelectionChanged="MicChanged" AutomationProperties.Name="Микрофон"/>
+<Button x:Name="ListenSelf" Grid.Column="2" Style="{StaticResource SoftButton}" ContentTemplate="{StaticResource Label.headphones}" Height="52" Padding="9,0" Click="ListenFromHome" Content="Прослушать себя" ToolTip="Записать 3 секунды с эффектом и проиграть только в наушниках"/>
+<TextBlock x:Name="ListenSelfStatus" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="4,0,0,3" Foreground="#D2CADF" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
 
-<Button ContentTemplate="{StaticResource Label.refresh}" Style="{StaticResource AccentButton}" x:Name="Toggle" Grid.Column="2" Click="Switch" FontSize="16" Height="52" Content="Повторить проверку"/>
-<TextBlock Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3" Foreground="#D2CADF"
+<Button ContentTemplate="{StaticResource Label.refresh}" Style="{StaticResource AccentButton}" x:Name="Toggle" Grid.Column="4" Click="Switch" FontSize="16" Height="52" Content="Повторить проверку"/>
+<TextBlock Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3" Foreground="#D2CADF"
  Text="{Binding Text,ElementName=Live,Mode=OneWay}"/></Grid>
 
 </Grid></Grid>

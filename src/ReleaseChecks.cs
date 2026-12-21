@@ -66,7 +66,18 @@ public partial class VoxWindow {
         bool Has(DependencyObject scope,string expected){
             bool ok=false;CheckText(scope,b=>{if(b.IsVisible&&b.Text==expected)ok=true;});return ok;
         }
+        var position=ListenSelf.TranslatePoint(new Point(),Mic);
+        if(!ListenSelf.IsVisible||Mic.ActualWidth<=0||position.X<Mic.ActualWidth||Math.Abs(position.Y)>.1)
+            throw new InvalidDataException("Listen button is not beside the microphone");
+        ShareMode.IsChecked=true;
+        await Click(ListenSelf);
+        if(quickRun!=null||quickSound!=null||quickOutput!=null||string.IsNullOrEmpty(ListenSelfStatus.Text))
+            throw new InvalidDataException("Home preview allowed during screen sharing");
+        ShareMode.IsChecked=false;
+        ListenSelfStatus.Text="";
         await Click(LanguageKey);
+        if(!Has(ListenSelf,"Hear myself"))
+            throw new InvalidDataException("EN home preview label");
         if(!prefs.English||!Has(ShellSurface,"ACTIVE VOICE")||!Has(ShellSurface,"Effects")||!Has(ShellSurface,"Game Studio"))
             throw new InvalidDataException("EN home labels");
         await Click(PhoneTop);

@@ -1,0 +1,35 @@
+name: Vox Studio audio preview
+on:
+  push:
+    branches: ['fix/voice-transients']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Build non-updating Windows preview
+        run: dotnet publish src/Vox.csproj -r win-x64 -c Release --self-contained true -o preview -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+      - name: Verify the shipped entry point
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path preview/Vox.exe) -ArgumentList '--verify-audio' -Wait -PassThru -NoNewWindow -RedirectStandardError "$env:RUNNER_TEMP/vox-checks.log"
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:RUNNER_TEMP/vox-checks.log"
+            if (Test-Path "$env:TEMP/vox-ci.log") { Get-Content "$env:TEMP/vox-ci.log" }
+            throw 'Vox preview verification failed'
+          }
+          'This preview shares the normal profile. Test it in a separate Windows user account; do not install it over the stable app. The preview has no auto-update configuration and bundles no driver.' | Set-Content preview/TEST-FIRST.txt -Encoding utf8
+          "Commit: $env:GITHUB_SHA" | Add-Content preview/TEST-FIRST.txt -Encoding utf8
+          $digest = (Get-FileHash preview/Vox.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  Vox.exe" | Set-Content preview/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Vox-Audio-Preview-win-x64
+          path: preview/
+          retention-days: 7
+          if-no-files-found: error

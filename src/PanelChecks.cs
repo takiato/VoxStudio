@@ -85,8 +85,24 @@ public partial class VoxWindow {
         if(FineEffects.IsExpanded||Knob0.Value!=0||Knob4.Maximum!=180)
             throw new InvalidDataException("Default quick effects layout");
         FineEffects.IsExpanded=true;Layout();
-        if(Knob2.ActualHeight<=0||Knob3.ActualHeight<=0||Controls.DesiredSize.Height>EffectsPanel.ActualHeight)
+        if(Knob2.ActualHeight<=0||Knob3.ActualHeight<=0)
             throw new InvalidDataException("Expanded fine effects layout");
+        EffectsScroll.Height=135;Layout();
+        if(EffectsScroll.ScrollableHeight<=0)
+            throw new InvalidDataException("Fine effects cannot scroll when clipped");
+        double pitch=Knob0.Value;
+        var wheel=new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,-120){
+            RoutedEvent=UIElement.MouseWheelEvent
+        };
+        Knob0.RaiseEvent(wheel);Layout();
+        if(EffectsScroll.VerticalOffset<=0||Knob0.Value!=pitch)
+            throw new InvalidDataException("Mouse wheel should scroll effects without changing pitch");
+        EffectsScroll.ScrollToBottom();Layout();
+        var bottom=Knob3.TranslatePoint(new Point(0,Knob3.ActualHeight),EffectsScroll);
+        if(bottom.Y<=0||bottom.Y>EffectsScroll.ActualHeight+.5)
+            throw new InvalidDataException("Last effect remains clipped at the bottom");
+        EffectsScroll.ClearValue(FrameworkElement.HeightProperty);
+        EffectsScroll.ScrollToTop();
         FineEffects.IsExpanded=false;Layout();
         Home.BeginAnimation(OpacityProperty,null);Bubble.Visibility=Visibility.Collapsed;
         DrawWave();DrawWave();Layout();
