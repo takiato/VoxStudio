@@ -1,58 +1,63 @@
-name: English documentation previews
+name: Vox audio regression test
 on:
   push:
     branches: ['ci/windows-38c053f']
 permissions:
   contents: read
 jobs:
-  preview:
+  verify:
     if: github.repository_id == '1504254091' && github.ref == 'refs/heads/ci/windows-38c053f'
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 16
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: 24875c5b3834d28e03003088b4711368f364016c
+          ref: 8ceef0014e08c846d160b6b470802a30925af12f
           persist-credentials: false
-      - name: Capture English UI on the existing demo fixture
-        shell: pwsh
+      - name: Build isolated test app
         run: |
-          $p = 'src/PanelChecks.cs'
-          $source = Get-Content $p -Raw
-          $source = $source.Replace('if(i==6)Screenshot("english");','if(i==6)Screenshot("english"); if(i!=6)Screenshot("en-hub"+i);')
-          $source = $source.Replace('prefs.English=false;LanguageKey.Content="RU";CheckText(ShellSurface,b=>Relabel(b,null));', 'Hub.Visibility=Visibility.Collapsed; Layout(); CheckText(ShellSurface,b=>Relabel(b,null)); Layout(); Screenshot("en-home"); prefs.English=false;LanguageKey.Content="RU";CheckText(ShellSurface,b=>Relabel(b,null));')
-          Set-Content $p $source -Encoding utf8NoBOM
+          if ((git rev-parse HEAD) -ne '8ceef0014e08c846d160b6b470802a30925af12f') { throw 'Unexpected source' }
           dotnet publish src/Vox.csproj -r win-x64 -c Release --self-contained true -o release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-          $app = Start-Process (Resolve-Path release/Vox.exe) -ArgumentList '--verify-audio' -PassThru -Wait -RedirectStandardError "$env:RUNNER_TEMP\verify.log"
-          if ($app.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\verify.log"; throw 'Verification failed' }
-      - name: Render English phone browser on demo data
-        shell: pwsh
-        env:
-          VOX_TAG: v7.2.0
+      - name: Test voice transitions, RNNoise, audio buses and share switches
         run: |
-          $script = Get-Content build/Previews.ps1 -Raw
-          $script = $script.Replace('english:false','english:true').Replace('Импульс','Pulse').Replace('Аркада','Arcade')
-          $script = $script.Replace('Робот','Robot').Replace('Оригинал','Original').Replace('Бас','Bass').Replace('Бурундук','Chipmunk').Replace('Демон','Demon').Replace('Призрак','Ghost').Replace('Радиоведущий','Radio host').Replace('Рация','Walkie-talkie').Replace('Аноним','Anonymous')
-          $script = $script.Replace('--virtual-time-budget=3500','--virtual-time-budget=9000')
-          Set-Content build/Previews.ps1 $script -Encoding utf8NoBOM
-          ./build/Previews.ps1
-          Copy-Item screens/mobile.png screens/en-mobile.png
+          $p=Start-Process (Resolve-Path release/Vox.exe) -ArgumentList '--verify-audio' -PassThru -Wait -RedirectStandardOutput verify.txt -RedirectStandardError errors.txt
+          Get-Content verify.txt
+          if ($p.ExitCode -ne 0) {
+            Get-Content errors.txt
+            if(Test-Path "$env:TEMP/vox-ci.log"){Get-Content "$env:TEMP/vox-ci.log"}
+            throw 'Verification failed'
+          }
+      - name: Compile test installer only
+        run: |
+          $compiler = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $compiler)) {
+            choco install innosetup --version=6.7.1 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          }
+          & $compiler build/Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Setup failed' }
+          $hash=(Get-FileHash installer/VoxStudio-Setup.exe).Hash
+          Write-Host "Installer SHA256 $hash"
+          "$hash  VoxStudio-Setup.exe" | Set-Content installer/SHA256SUMS.txt -Encoding ascii
+          @'
+          Тест Vox Studio 7.2.0 • 8ceef0014e08c846d160b6b470802a30925af12f
+          Изолированная тестовая Windows x64 со снимком. Не устанавливайте поверх основной версии, у них общий профиль и путь. Сверьте SHA-256. Используйте уже настроенный VB-CABLE. Не меняйте системные устройства.
+          Сравните стабильную версию и тестовую на одном микрофоне при той же громкости. В наушниках и в звонке отдельно проверьте переходы Оригинал → Бас → Бурундук → Робот → Демон. В паузе послушайте Рацию, Винил и Ретро FM. Запишите разницу счётчиков опозданий и переполнений.
+          Демонстрация: ведущий включает в Vox «Демонстрация экрана» и показывает отдельное окно игры со звуком. Вход звонка CABLE Output, выход наушники. Не выключайте основной звонок.
+          Зритель сначала выключает только звук трансляции, потом включает. В обоих случаях ведущий произносит одну фразу и запускает один звук в эфир, зритель отвечает. Голос ведущего и звук ожидаются один раз, голос зрителя не должен возвращаться. Игра слышна при включённом звуке трансляции.
+          Сравните показ окна и экрана без личных данных. Если повтор есть только со звуком трансляции, проверьте захватываемые приложения и мониторинг Windows, Discord, Sonar или OBS. Если повтор есть в обоих случаях, отдельно проверьте вход звонка, внешние микшеры и акустическую обратную связь. Для возврата восстановите снимок.
+          '@ | Set-Content installer/TEST-RU.txt -Encoding utf8BOM
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: English-screens
-          retention-days: 3
-          path: screens/en-*.png
+          name: VoxStudio-audio-test-win-x64
+          retention-days: 5
+          compression-level: 0
           if-no-files-found: error
-      - name: Transfer exact demo PNGs for documentation review
-        shell: pwsh
-        run: |
-          foreach ($name in 'home','hub7','hub8','mobile','hub1','hub5','hub4') {
-            $bytes = [IO.File]::ReadAllBytes((Resolve-Path "screens/en-$name.png"))
-            $data = [Convert]::ToBase64String($bytes)
-            Write-Host "PNGSTART $name $($bytes.Length) $((Get-FileHash "screens/en-$name.png").Hash)"
-            for ($i=0; $i -lt $data.Length; $i+=4000) {
-              Write-Host ("PNGDATA " + $data.Substring($i,[Math]::Min(4000,$data.Length-$i)))
-            }
-            Write-Host "PNGEND $name"
-          }
+          path: |
+            installer/VoxStudio-Setup.exe
+            installer/SHA256SUMS.txt
+            installer/TEST-RU.txt
