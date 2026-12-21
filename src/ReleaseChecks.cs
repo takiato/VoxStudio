@@ -87,6 +87,22 @@ public partial class VoxWindow {
             Go(0,true);ApplyScale(scale);ex5.Theme=theme;PaintLook();UpdateLayout();
         }
         CheckRows("ru");
+        using(var active=new Sound{State=Read()}){
+            audio=active;
+            await Click(ListenSelf);
+            if(audio!=active||quickSound!=null||quickOutput!=null)throw new InvalidDataException("Preview interrupted transmission");
+            audio=null;
+        }
+        foreach(var guard in new[]{ShareMode,StreamMode,MuteLocal,EchoGuard}){
+            bool? saved=guard.IsChecked;
+            guard.IsChecked=false;
+            quickFromHome=true;
+            quickSound=new Sound{PreviewSink=new NAudio.Wave.BufferedWaveProvider(new NAudio.Wave.WaveFormat(48000,16,2))};
+            guard.IsChecked=true;
+            if(quickSound!=null)throw new InvalidDataException("Preview survived "+guard.Name);
+            guard.IsChecked=saved;
+        }
+        ListenSelfStatus.Text="";
         var position=ListenSelf.TranslatePoint(new Point(),Mic);
         if(!ListenSelf.IsVisible||Mic.ActualWidth<=0||position.X<Mic.ActualWidth||Math.Abs(position.Y)>.1)
             throw new InvalidDataException("Listen button is not beside the microphone");
