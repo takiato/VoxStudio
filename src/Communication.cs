@@ -127,7 +127,7 @@ public partial class VoxWindow {
                 error="Выбери микрофон в Vox. Если его нет, обнови список устройств.";
             else if(SystemInput(Mic.SelectedItem as string))error="Выбран системный звук. Переключись на физический микрофон.";
             else if(!Enumerable.Range(0,WaveInEvent.DeviceCount).Any(i=>IsCable(WaveInEvent.GetCapabilities(i).ProductName,"Output"))||
-                    !Enumerable.Range(0,WaveOut.DeviceCount).Any(i=>IsCable(WaveOut.GetCapabilities(i).ProductName,"Input")))
+                    CableRoute.Find()==null)
                 error="Проверь оба устройства VB-CABLE в разделе «Устройства».";
             else{
                 HeadDevice();

@@ -5,6 +5,7 @@ using System.Buffers.Binary;
 // Invoked by release CI with synthetic audio only. No audio devices or user settings.
 sealed partial class Sound {
     internal static void VerifyBuses(){
+        CableRoute.Verify();
         foreach(bool quiet in new[]{false,true})
         foreach(bool music in new[]{false,true})
         foreach(int size in new[]{480,960}){

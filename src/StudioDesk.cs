@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using System.Windows.Media;
 using System.Windows.Input;
 using NAudio.Wave;
+using NAudio.CoreAudioApi;
 
 public partial class VoxWindow {
     public sealed class Scenario {
@@ -227,8 +228,21 @@ public partial class VoxWindow {
             string name=Mic.SelectedItem as string;
             var inputs=Enumerable.Range(0,WaveInEvent.DeviceCount).Select(i=>WaveInEvent.GetCapabilities(i).ProductName).ToArray();
             Line(name!=null&&inputs.Contains(name)&&!SystemInput(name),"Вход • "+name,"Проверь выбор физического микрофона.");
-            Line(inputs.Any(n=>IsCable(n,"Output"))&&Enumerable.Range(0,WaveOut.DeviceCount).Any(i=>IsCable(WaveOut.GetCapabilities(i).ProductName,"Input")),
+            var route=CableRoute.Find();
+            Line(inputs.Any(n=>IsCable(n,"Output"))&&route!=null,
                 "Оба устройства VB-CABLE найдены.","Проверь VB-CABLE в настройках устройств.");
+            using var devices=new MMDeviceEnumerator();
+            foreach(var role in new[]{Role.Multimedia,Role.Communications}){
+                try{
+                    using var output=devices.GetDefaultAudioEndpoint(DataFlow.Render,role);
+                    if((audio?.Route??route)?.Matches(output.ID)==true){
+                        bool calls=role==Role.Communications;
+                        report.Insert(0,prefs.English
+                            ?(calls?"! Windows calls use VB-CABLE. Select headphones for calls.":"! Windows audio uses VB-CABLE. Select headphones for playback.")
+                            :(calls?"! Связь Windows идёт в VB-CABLE. Выбери наушники для связи.":"! Звук Windows идёт в VB-CABLE. Выбери наушники для вывода."));
+                    }
+                }catch(Exception){report.Add(prefs.English?"? Cannot verify Windows output":"? Не удалось проверить выход Windows");}
+            }
             try{HeadDevice();report.Add("✓   Выход Windows отделён от кабеля.");}catch{report.Add("!   Проверь выбор наушников в Windows.");}
             Line(ex5.Keys.All(k=>ext.ContainsValue(k.Key))&&string.IsNullOrEmpty(bindIssue),"Конфликтов клавиш не обнаружено.","Есть занятые сочетания клавиш.");
             Line(audio?.NoModel!=true,"Ошибок RNNoise не зарегистрировано.","RNNoise не загружен.");
