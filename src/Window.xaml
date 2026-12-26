@@ -1083,7 +1083,7 @@
   <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#382959"/><GradientStop Color="#222032" Offset="1"/></LinearGradientBrush></Border.Background>
   <StackPanel>
    <DockPanel><Border DockPanel.Dock="Right" Padding="10,4" VerticalAlignment="Center" CornerRadius="10" Background="#39324F"><TextBlock FontWeight="SemiBold" FontSize="13" Text="Windows  x64" Foreground="#CEBDF8"/></Border>
-    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.2.2" FontSize="23" FontWeight="Bold"/></DockPanel>
+    <TextBlock x:Name="VersionLabel" Text="Vox Studio 7.2.3" FontSize="23" FontWeight="Bold"/></DockPanel>
    <TextBlock x:Name="UpdateState" Text="Проверка обновлений" FontSize="16" FontWeight="SemiBold" Foreground="#CAB6FF" Margin="0,9,0,4"/>
    <TextBlock Style="{StaticResource VoxDescription}" x:Name="UpdateDetail" FontSize="15" MaxHeight="46" TextTrimming="CharacterEllipsis"/>
    <UniformGrid Columns="2" Margin="0,14,0,0">
@@ -1104,9 +1104,9 @@
  <StackPanel x:Name="Changes" Visibility="Collapsed">
  <DockPanel Margin="0,0,0,16"><Button DockPanel.Dock="Right" Style="{StaticResource SoftButton}" Click="ToggleHistory" Content="Назад" Height="36"/><TextBlock Text="Что нового" FontSize="23" FontWeight="Bold"/></DockPanel>
  <Border CornerRadius="18" Background="#302747" Padding="18,14" Margin="0,0,0,12"><StackPanel>
- <TextBlock Text="7.2.2    ·    Прослушивание и эквалайзер" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="«Прослушать себя» передаёт голос с эффектом сразу в наушники. Нажми ещё раз для остановки."/>
- <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Двойной клик по точке эквалайзера открывает ввод дБ. Правый клик открывает меню."/>
+ <TextBlock Text="7.2.3    ·    Маршрут VB-CABLE" Foreground="#DECAFF" FontSize="18" FontWeight="Bold"/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Vox проверяет драйвер и идентификатор VB-CABLE перед передачей и при переподключении."/>
+ <TextBlock Style="{StaticResource VoxDescription}" FontSize="15" Text="Диагностика предупредит, если Windows отправляет звук или звонки в кабель."/>
  </StackPanel></Border>
  <TextBlock FontSize="16" FontWeight="SemiBold" Text="7.1.1    ·    Пульт на телефоне" Margin="0,0,0,8"/>
  <TextBlock FontSize="16" FontWeight="SemiBold" Text="7.0.1    ·    Обновление и перезапуск"/>

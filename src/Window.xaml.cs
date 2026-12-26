@@ -58,7 +58,8 @@ public partial class VoxWindow:Window {
         new[]{-4,12,52,3,86},
         new[]{0,0,8,17,91},
         new[]{2,18,16,5,96}};
-    int cable=-1;
+    CableRoute cableRoute;
+    int cable=>cableRoute?.Index??-1;
     Sound audio;
     static Brush Paint(string color)=>(Brush)new BrushConverter().ConvertFromString(color);
     public VoxWindow(){
@@ -331,7 +332,7 @@ public partial class VoxWindow:Window {
     void Scan(){
         if(testing||quickRun!=null){Hint.Text="Дождись завершения теста.";return;}
         Stop();scanning=true;
-        Mic.Items.Clear();ids.Clear();cable=-1;hasReturn=false;
+        Mic.Items.Clear();ids.Clear();cableRoute=null;hasReturn=false;
         try{
             string preferred=DefaultMic();
             int match=-1;
@@ -349,9 +350,7 @@ public partial class VoxWindow:Window {
                 while(Guarded&&first<ids.Count&&SystemInput(Mic.Items[first] as string))first++;
                 Mic.SelectedIndex=saved>=0?saved:match>=0?match:first<ids.Count?first:-1;
             }
-            for(int i=0;i<WaveOut.DeviceCount;i++){
-                if(IsCable(WaveOut.GetCapabilities(i).ProductName,"Input")){cable=i;break;}
-            }
+            cableRoute=CableRoute.Find();
             scanned=true;UpdateReport();
         }catch(Exception ex){Idle();Diagnostics.Text=Status.Text=ex.Message;}
         finally{scanning=false;}
@@ -379,9 +378,9 @@ public partial class VoxWindow:Window {
             if(Guarded&&SystemInput(Mic.SelectedItem as string)){Status.Text="Выбери физический микрофон вместо системного звука.";return;}
             reconnectName=Mic.SelectedItem as string;int id=ids[Mic.SelectedIndex];
             if(WaveInEvent.GetCapabilities(id).ProductName!=(string)Mic.SelectedItem||
-               !WaveOut.GetCapabilities(cable).ProductName.StartsWith("CABLE Input",StringComparison.OrdinalIgnoreCase)){Scan();return;}
+               cableRoute!=CableRoute.Find()){Scan();return;}
             EndQuickSound();StopGuideNarration();
-            dry=quiet||ext.ContainsValue("hold");var current=new Sound{Economy=Saver.IsChecked==true,Mode=Studio.Mode,UseWasapi=Studio.Wasapi,Cushion=Studio.BufferAssist?Math.Clamp(Studio.Cushion,0,36):0,State=Read(),Headset=LocalOff?null:headQueue,Monitor=!Guarded&&MonitorVoice.IsChecked==true};
+            dry=quiet||ext.ContainsValue("hold");var current=new Sound{Route=cableRoute,Economy=Saver.IsChecked==true,Mode=Studio.Mode,UseWasapi=Studio.Wasapi,Cushion=Studio.BufferAssist?Math.Clamp(Studio.Cushion,0,36):0,State=Read(),Headset=LocalOff?null:headQueue,Monitor=!Guarded&&MonitorVoice.IsChecked==true};
             audio=current;SyncTalk();SyncAudioOptions();
             current.Start(id,cable,msg=>Dispatcher.InvokeAsync(()=>{if(audio==current){LogIssue("audio-disconnected");Stop();due=Environment.TickCount64+3500;renew=AutoConnect.IsChecked==true;Status.Text=msg;}}));
             Lamp.Fill=Paint("#59E6C0");Live.Text="В эфире";Mic.IsEnabled=false;Toggle.Background=Paint("#A23962");Toggle.Foreground=Brushes.White;Toggle.ContentTemplate=(DataTemplate)FindResource("Label.stop");Toggle.Content="Остановить";

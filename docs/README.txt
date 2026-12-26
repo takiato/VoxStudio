@@ -1,4 +1,4 @@
-VOX STUDIO 7.2.2   •   Windows x64
+VOX STUDIO 7.2.3   •   Windows x64
 
 НОВОЕ В 7.1
 • Кнопка RU / EN вверху переключает язык интерфейса.

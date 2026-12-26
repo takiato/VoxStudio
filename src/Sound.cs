@@ -9,6 +9,7 @@ sealed partial class Sound : IDisposable {
     readonly WaveInEvent input = new();
     IWavePlayer output;
     NAudio.CoreAudioApi.MMDevice endpoint;
+    internal CableRoute Route {get;init;}
     public bool UseWasapi;
     public int Cushion;
     public string Backend=>output is WasapiOut?"WASAPI":"WaveOut";
@@ -72,23 +73,22 @@ sealed partial class Sound : IDisposable {
         input.BufferMilliseconds=FrameMs;
         input.NumberOfBuffers=4;
         local=cable<0;
-        if(!local&&UseWasapi){
-            try{
-                using var devices=new NAudio.CoreAudioApi.MMDeviceEnumerator();
-                string cableName=WaveOut.GetCapabilities(cable).ProductName;
-                foreach(var dev in devices.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render,NAudio.CoreAudioApi.DeviceState.Active)){
-                    if(endpoint==null&&cableName.Length>0&&dev.FriendlyName.StartsWith(cableName,StringComparison.OrdinalIgnoreCase))endpoint=dev;
-                    else dev.Dispose();
-                }
-                if(endpoint!=null){
+        if(!local){
+            if(Route==null||Route.Index!=cable)throw new InvalidOperationException("Missing VB-CABLE endpoint");
+            endpoint=Route.Open();
+            if(UseWasapi){
+                try{
                     output=new WasapiOut(endpoint,NAudio.CoreAudioApi.AudioClientShareMode.Shared,true,TargetMs);
                     output.Init(queue);
-                }
-            }catch{output?.Dispose();output=null;endpoint?.Dispose();endpoint=null;}
-        }
-        if(!local&&output==null){
-            output=new WaveOutEvent{DeviceNumber=cable,DesiredLatency=TargetMs,NumberOfBuffers=3};
-            output.Init(queue);
+                }catch{output?.Dispose();output=null;}
+            }
+            if(output==null){
+                // Recheck the mapping after opening the handle, before sending any PCM.
+                Route.CheckIndex();
+                output=new WaveOutEvent{DeviceNumber=cable,DesiredLatency=TargetMs,NumberOfBuffers=3};
+                output.Init(queue);
+                Route.CheckIndex();
+            }
         }
         input.DataAvailable+=Process;
         input.RecordingStopped+=(_,e)=>{if(!closing) failed(e.Exception?.Message??"Микрофон отключён");};
